@@ -1,0 +1,43 @@
+ACCEPTANCE CORRESPONDENCE
+Acme Customer Portal Redevelopment
+Synthetic demonstration document. All parties and amounts are fictional.
+
+From: Dana Whitlock, Acme Corporation
+Date: 27 February 2026
+Subject: M1 acceptance
+We accept Milestone M1, Discovery and Solution Design, as complete. Please proceed to design.
+
+From: Dana Whitlock, Acme Corporation
+Date: 27 March 2026
+Subject: M2 acceptance
+Milestone M2, UX and Interface Design, is accepted. The prototype tested well with our service team.
+
+From: Dana Whitlock, Acme Corporation
+Date: 12 June 2026
+Subject: M3 acceptance
+We accept Milestone M3, Core Portal Build, including the account switching covered by CO-1.
+
+From: Dana Whitlock, Acme Corporation
+Date: 19 June 2026
+Subject: CO-3 acceptance
+The data migration under change order CO-3 is accepted. Record counts match our legacy system.
+
+From: Dana Whitlock, Acme Corporation
+Date: 17 July 2026
+Subject: M4 acceptance
+Confirming our acceptance of Milestone M4, ERP and Billing Integrations. Orders and invoices are syncing correctly.
+
+From: Dana Whitlock, Acme Corporation
+Date: 31 July 2026
+Subject: CO-2 acceptance
+We accept the single sign-on work delivered under change order CO-2.
+
+From: Dana Whitlock, Acme Corporation
+Date: 21 August 2026
+Subject: M5 acceptance
+Milestone M5, User Acceptance Testing and Go-Live, is accepted. Thank you to the team for a smooth launch.
+
+From: Marcus Oyelaran, Acme Corporation
+Date: 3 September 2026
+Subject: CO-4 accessibility audit
+The accessibility proposal looks good in principle. I still need to check the budget with procurement before we go ahead.

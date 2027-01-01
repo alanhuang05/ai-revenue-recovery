@@ -1,0 +1,23 @@
+LARKFIELD SOFTWARE LTD
+Project delivery log: Acme Customer Portal Redevelopment
+Synthetic demonstration document. All parties and amounts are fictional.
+
+2026-02-20  M1 completed. Solution design document v1.2 delivered to Acme.
+
+2026-03-23  M2 completed. Design system and clickable prototype delivered to Acme.
+
+2026-06-05  M3 completed. Account, order and invoice modules deployed to staging, including the multi-entity account switching added by CO-1.
+
+2026-06-12  CO-3 completed. Migration of 41,000 legacy customer records finished and reconciled.
+
+2026-07-10  M4 completed. ERP order sync and billing integration deployed to staging and handed over for review.
+
+2026-07-24  CO-2 completed. Single sign-on through Acme's identity provider deployed to staging.
+
+2026-08-07  Built a custom sales analytics export for Acme's regional sales managers after a verbal request in the weekly stand-up. About 42 hours. No change order was raised.
+
+2026-08-17  M5 completed. User acceptance testing closed and the production release is live.
+
+2026-09-04  CO-4 preparation under way. Accessibility audit checklist drafted while we wait for Acme to approve the change order.
+
+2026-09-25  M6 under way. Hypercare support in progress. The closing report is planned for December.

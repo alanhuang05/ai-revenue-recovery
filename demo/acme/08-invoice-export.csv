@@ -1,0 +1,7 @@
+invoice_number,invoice_date,type,line_number,line_description,amount,currency,status
+INV-2041,2026-03-02,Invoice,1,"Milestone M1: Discovery and Solution Design","15,000.00",USD,Paid
+INV-2048,2026-04-01,Invoice,1,"Milestone M2: UX and Interface Design","18,000.00",USD,Paid
+INV-2055,2026-05-04,Invoice,1,"Milestone M3: Core Portal Build, first instalment","20,000.00",USD,Paid
+INV-2063,2026-06-15,Invoice,1,"Milestone M3: Core Portal Build, final instalment including CO-1","18,500.00",USD,Paid
+CN-0007,2026-06-22,Credit note,1,"Credit against INV-2063, Milestone M3: duplicated environment charge","-1,500.00",USD,Applied
+INV-2066,2026-06-22,Invoice,1,"Change order CO-3: Legacy data migration","5,000.00",USD,Paid

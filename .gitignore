@@ -1,0 +1,22 @@
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# local data: uploaded documents and database. Never commit.
+/data/
+/.e2e-data/
+
+# secrets
+.env
+.env.*
+!.env.example
+
+# test output
+/test-results/
+/playwright-report/
+coverage/
+*.log
+.DS_Store
+.claude/settings.local.json
