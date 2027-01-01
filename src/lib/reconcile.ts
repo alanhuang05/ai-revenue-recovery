@@ -539,7 +539,7 @@ function describeLimits(input: ReconcileInput, plan: AmendmentPlan, openLineCoun
   const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const limits: string[] = [];
   if (coverage.importCount === 0) limits.push("No invoice export was imported. Nothing can be classified as missed billing.");
-  else if (coverage.status === "complete") limits.push(`Invoice coverage from ${formatDate(coverage.start)} to ${formatDate(coverage.end)} rests on the operator's attestation. RevenueLens did not verify it against the accounting system.`);
+  else if (coverage.status === "complete") limits.push(`Invoice coverage from ${formatDate(coverage.start)} to ${formatDate(coverage.end)} rests on the operator's attestation. Quorent did not verify it against the accounting system.`);
   else limits.push("The invoice export is not attested as complete, so absent invoices are reported as insufficient evidence.");
   if (coverage.unresolvedImports) limits.push(`${count(coverage.unresolvedImports, "invoice import has", "invoice imports have")} failed rows that have not been dealt with.`);
   const unconfirmed = plan.effective.filter((o) => o.reviewStatus !== "confirmed").length;

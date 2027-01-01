@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { reviewObligation, saveObligation, setExecution } from "@/app/actions";
 import { ActionForm } from "@/components/form";
-import { Disclosure, Empty, Field, Money, Notice, Options, Panel, Quote, RecordTag, Tag } from "@/components/ui";
+import { Disclosure, Empty, Field, Money, Notice, Options, PageHeader, Panel, Quote, RecordTag, Tag } from "@/components/ui";
 import { formatDate } from "@/lib/dates";
 import { CHANGE_LABEL, EXECUTION_LABEL, TRIGGER_LABEL } from "@/lib/labels";
 import { SUPPORTED_CURRENCIES, toDecimalString } from "@/lib/money";
@@ -51,17 +51,29 @@ export default async function Obligations({ params }: { params: Promise<{ projec
   const byId = new Map(all.map((o) => [o.id, o]));
   return (
     <>
-      <div>
-        <h1 className="text-xl font-semibold">Contract obligations</h1>
-        <p className="max-w-3xl text-muted">Check each amount and condition against the source, then confirm whether each document was executed. Only confirmed terms from executed documents can produce a missed-billing finding.</p>
-      </div>
+      <PageHeader title="Contract obligations" description="Check each amount and condition against the source, then confirm whether each document was executed. Only confirmed terms from executed documents can produce a missed-billing finding." />
       {versions.length === 0 && <Panel><Empty title="No contract documents yet"><Link className="link" href={`/projects/${projectId}/documents`}>Upload a contract or amendment</Link> to begin.</Empty></Panel>}
+      {all.length > 3 && (
+        <Panel title="At a glance" description="Choose a reference to go to its terms and source." flush>
+          <div className="overflow-x-auto">
+            <table className="table sm:min-w-[620px]">
+              <thead><tr><th>Reference</th><th>Description</th><th className="hidden sm:table-cell">Billable on</th><th className="hidden sm:table-cell">Terms</th><th className="right">Amount</th></tr></thead>
+              <tbody>{all.map((o) => (
+                <tr key={o.id} className={o.reviewStatus === "rejected" ? "text-muted" : ""}>
+                  <td className="whitespace-nowrap"><a className="link" href={`#${o.id}`}>{o.ref}</a></td><td>{o.description}</td><td className="hidden sm:table-cell">{TRIGGER_LABEL[o.trigger]}</td><td className="hidden sm:table-cell"><RecordTag status={o.reviewStatus} /></td>
+                  <td className="right">{o.amendment?.changeType === "modifies" && (o.amountMinor ?? 0) > 0 && "+"}<Money minor={o.amountMinor} currency={o.currency ?? project.currency} empty="Unknown" /></td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        </Panel>
+      )}
       {versions.map((version) => {
         const obligations = all.filter((o) => o.versionId === version.id);
         return (
           <Panel key={version.id} title={version.label} description={`${version.kind === "original" ? "Original agreement" : "Amendment"}. ${version.filename ?? ""}`}
-            actions={<Tag tone={version.executionStatus === "executed" ? "positive" : version.executionStatus === "unknown" ? "caution" : "neutral"}>{version.executionStatus === "unknown" ? "Execution not confirmed" : EXECUTION_LABEL[version.executionStatus]}</Tag>} flush>
-            <div className="border-b border-line px-4 py-4 text-sm sm:px-5">
+            actions={<Tag icon={version.executionStatus === "executed" ? "check" : undefined} tone={version.executionStatus === "executed" ? "accent" : version.executionStatus === "unknown" ? "caution" : "neutral"}>{version.executionStatus === "unknown" ? "Execution not confirmed" : EXECUTION_LABEL[version.executionStatus]}</Tag>} flush>
+            <div className="border-b border-line bg-canvas/60 px-4 py-4 text-sm sm:px-6">
               {version.executionStatus === "unknown" && (
                 <div className="mb-3"><Notice tone="caution" title="Confirm whether this document was executed">It has no financial effect until you do. A signature block alone does not show that it was signed.</Notice></div>
               )}
@@ -82,15 +94,15 @@ export default async function Obligations({ params }: { params: Promise<{ projec
             {obligations.map((o) => {
               const target = o.amendment?.targetObligationId ? byId.get(o.amendment.targetObligationId) : undefined;
               return (
-                <article key={o.id} aria-label={`Obligation ${o.ref}`} className={`border-b border-line px-4 py-4 sm:px-5 ${o.reviewStatus === "rejected" ? "opacity-60" : ""}`}>
+                <article key={o.id} id={o.id} aria-label={`Obligation ${o.ref}`} className={`scroll-mt-32 border-b border-line px-4 py-5 sm:px-6 lg:scroll-mt-4 ${o.reviewStatus === "rejected" ? "bg-canvas" : ""}`}>
                   <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                    <h3 className="font-semibold">{o.ref}: {o.description}</h3>
+                    <h3 className="text-base font-semibold"><span className="mr-2 font-mono text-[13px] font-medium text-brand-hover">{o.ref}<span className="sr-only">:</span></span>{o.description}</h3>
                     <div className="flex items-center gap-3">
                       <RecordTag status={o.reviewStatus} />
-                      <span className="text-lg font-semibold text-navy">{o.amendment?.changeType === "modifies" && (o.amountMinor ?? 0) > 0 && "+"}<Money minor={o.amountMinor} currency={o.currency ?? project.currency} empty="Amount unknown" /></span>
+                      <span className="text-lg font-semibold tracking-[-0.02em]">{o.amendment?.changeType === "modifies" && (o.amountMinor ?? 0) > 0 && "+"}<Money minor={o.amountMinor} currency={o.currency ?? project.currency} empty="Amount unknown" /></span>
                     </div>
                   </div>
-                  <div className="mt-2 grid gap-4 md:grid-cols-[1fr_1.4fr]">
+                  <div className="mt-3 grid gap-5 md:grid-cols-[1fr_1.4fr]">
                     <dl className="grid grid-cols-[auto_1fr] content-start gap-x-4 gap-y-1 text-sm">
                       <dt className="text-muted">Billable on</dt><dd>{TRIGGER_LABEL[o.trigger]}{o.condition && `. ${o.condition}`}</dd>
                       <dt className="text-muted">Target date</dt><dd>{formatDate(o.dueDate)}</dd>
@@ -99,16 +111,15 @@ export default async function Obligations({ params }: { params: Promise<{ projec
                     </dl>
                     <Quote text={o.quote} verified={o.quoteVerified} source={[version.filename, o.clause && `clause ${o.clause}`].filter(Boolean).join(", ")} href={`/projects/${projectId}/documents/${o.documentId}${o.sectionId ? `#${o.sectionId}` : ""}`} />
                   </div>
-                  {o.reviewNotes && <p className="mt-3 text-sm text-caution">{o.reviewNotes}</p>}
-                  <div className="mt-3 flex flex-wrap items-start gap-3">
+                  {o.reviewNotes && <div className="mt-4"><Notice tone="caution">{o.reviewNotes}</Notice></div>}
+                  <div className="mt-4 flex flex-wrap items-start gap-2">
                     {o.reviewStatus !== "confirmed" && <ActionForm action={reviewObligation} hidden={{ projectId, obligationId: o.id, status: "confirmed" }} submit="Confirm terms" size="sm" label={`Confirm terms of ${o.ref}`} />}
                     {o.reviewStatus !== "rejected" && <ActionForm action={reviewObligation} hidden={{ projectId, obligationId: o.id, status: "rejected" }} submit="Reject" size="sm" tone="secondary" label={`Reject ${o.ref}`} />}
-                  </div>
-                  <Disclosure summary={`Correct ${o.ref}`}><ObligationForm projectId={projectId} version={version} currency={project.currency} all={all} obligation={o} /></Disclosure>
+                  <Disclosure summary={`Correct ${o.ref}`}><ObligationForm projectId={projectId} version={version} currency={project.currency} all={all} obligation={o} /></Disclosure></div>
                 </article>
               );
             })}
-            <div className="px-4 py-4 sm:px-5">
+            <div className="px-4 py-3 sm:px-6">
               {obligations.length === 0 && <p className="mb-2 text-sm text-muted">No obligations recorded from this document.</p>}
               <Disclosure summary="Add an obligation"><ObligationForm projectId={projectId} version={version} currency={project.currency} all={all} /></Disclosure>
             </div>

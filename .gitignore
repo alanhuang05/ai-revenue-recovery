@@ -20,3 +20,6 @@ coverage/
 *.log
 .DS_Store
 .claude/settings.local.json
+
+# screenshots and review packages
+/review/

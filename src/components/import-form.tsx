@@ -30,7 +30,7 @@ export function ImportForm({ projectId, documentId, currency, headers, mapping: 
   const errors = preview?.issues.filter((i) => i.level === "error").length ?? 0;
   return (
     <>
-      <Panel title="Match columns" description="Check what was detected and correct it if needed.">
+      <Panel title="Match columns" description="Check what was detected and correct it if needed. Columns marked optional can be left out.">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {INVOICE_FIELDS.map((f) => (
             <Field key={f.key} label={f.required ? f.label : `${f.label} (optional)`}>
@@ -47,15 +47,16 @@ export function ImportForm({ projectId, documentId, currency, headers, mapping: 
           </Field>
         </div>
       </Panel>
+      {!preview && !error && <p role="status" className="flex items-center gap-2 text-sm text-muted"><span aria-hidden="true" className="size-3.5 animate-spin rounded-full border-2 border-brand border-r-transparent" />Checking rows…</p>}
       {error && <Notice tone="danger">{error}</Notice>}
       {preview && (
         <Panel title="Preview" description={`${preview.totalRows} rows. ${preview.newInvoices} new invoices, ${preview.repeatedInvoices} already imported, ${errors} ${errors === 1 ? "problem" : "problems"}.`} flush>
-          {preview.issues.length > 0 && <ul className="space-y-1 border-b border-line px-5 py-3 text-sm">{preview.issues.map((i, n) => <li key={n} className={i.level === "error" ? "text-danger" : ""}>{i.row ? `Row ${i.row}: ` : ""}{i.message}</li>)}</ul>}
+          {preview.issues.length > 0 && <ul className="space-y-1 border-b border-line bg-canvas px-4 py-3 text-sm sm:px-6">{preview.issues.map((i, n) => <li key={n} className={i.level === "error" ? "text-danger" : ""}>{i.row ? `Row ${i.row}: ` : ""}{i.message}</li>)}</ul>}
           {preview.rows.length > 0 && (
             <div className="overflow-x-auto">
               <table className="table min-w-[640px]">
                 <thead><tr><th>Row</th><th>Invoice</th><th>Date</th><th>Description</th><th>Status</th><th className="right">Amount</th></tr></thead>
-                <tbody>{preview.rows.map((r) => <tr key={r.rowNumber}><td>{r.rowNumber}</td><td>{r.invoiceNumber}</td><td className="whitespace-nowrap">{r.invoiceDate}</td><td>{r.description}</td><td>{INVOICE_STATUS_LABEL[r.status]}</td><td className="right"><Money minor={r.amountMinor} currency={currency} /></td></tr>)}</tbody>
+                <tbody>{preview.rows.map((r) => <tr key={r.rowNumber}><td className="num text-muted">{r.rowNumber}</td><td className="font-semibold whitespace-nowrap">{r.invoiceNumber}</td><td className="whitespace-nowrap">{r.invoiceDate}</td><td>{r.description}</td><td>{INVOICE_STATUS_LABEL[r.status]}</td><td className="right"><Money minor={r.amountMinor} currency={currency} /></td></tr>)}</tbody>
               </table>
             </div>
           )}

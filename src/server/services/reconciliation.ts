@@ -1,5 +1,6 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
+import { BRAND } from "@/lib/brand";
 import { formatMoney } from "@/lib/money";
 import { reconcile, type Citation, type ReconcileInput } from "@/lib/reconcile";
 import { getDb } from "@/server/db/client";
@@ -68,7 +69,7 @@ export function runReconciliation(projectId: string) {
     }).returning().get();
     const existing = new Map(tx.select().from(findings).where(eq(findings.projectId, projectId)).all().map((f) => [f.key, f]));
     const systemReview = (findingId: string, action: string, from: typeof findings.$inferSelect["reviewStatus"], to: typeof from, note: string) =>
-      tx.insert(findingReviews).values({ projectId, findingId, action, fromStatus: from, toStatus: to, note, reviewer: "RevenueLens" }).run();
+      tx.insert(findingReviews).values({ projectId, findingId, action, fromStatus: from, toStatus: to, note, reviewer: BRAND.name }).run();
 
     for (const { citations, ...draft } of result.findings) {
       const previous = existing.get(draft.key);

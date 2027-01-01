@@ -3,6 +3,7 @@
 import { startTransition, useActionState, useEffect, useId, useRef } from "react";
 import { useRouter } from "next/navigation";
 import type { FormAction } from "@/app/action-state";
+import { Icon } from "./icons";
 import { buttonClass, type ButtonTone } from "./styles";
 
 type Props = {
@@ -11,7 +12,7 @@ type Props = {
   submit: string;
   pendingLabel?: string;
   tone?: ButtonTone;
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "lg";
   className?: string;
   children?: React.ReactNode;
   /** Shows a dialog before submitting. */
@@ -44,17 +45,18 @@ export function ActionForm({ action, hidden = {}, submit, pendingLabel, tone = "
     >
       {Object.entries(hidden).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
       {children}
-      <button type="submit" disabled={pending || disabled} aria-label={label} className={`${buttonClass(tone, size)} ${children ? "mt-4" : ""}`}>
+      <button type="submit" disabled={pending || disabled} aria-label={label} className={`${buttonClass(tone, size)} ${children ? "mt-5" : ""}`}>
+        {pending && <span aria-hidden="true" className="size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" />}
         {pending ? (pendingLabel ?? "Saving…") : submit}
       </button>
       <p role="status" aria-live="polite" className={state ? "mt-2 text-sm" : "sr-only"}>
-        {state?.ok === false ? <span className="text-danger">{state.error}</span> : state?.ok ? <span className="text-positive">{state.message}</span> : null}
+        {state?.ok === false ? <span className={tone === "onDeep" ? "text-[#f5b5b0]" : "text-danger"}>{state.error}</span> : state?.ok ? <span className="text-positive">{state.message}</span> : null}
       </p>
       {confirm && (
-        <dialog ref={dialog} aria-labelledby={titleId} className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded border border-line bg-white p-6 text-ink backdrop:bg-navy-deep/50">
+        <dialog ref={dialog} aria-labelledby={titleId} className="modal m-auto w-[min(28rem,calc(100vw-2rem))] rounded-panel border border-line bg-white p-6 text-ink shadow-frame">
           <h2 id={titleId} className="text-lg font-semibold">{confirm.title}</h2>
-          <p className="mt-2 text-sm">{confirm.body}</p>
-          <div className="mt-5 flex justify-end gap-2">
+          <p className="mt-2 text-sm text-muted">{confirm.body}</p>
+          <div className="mt-6 flex flex-wrap justify-end gap-2">
             <button type="button" className={buttonClass("secondary")} onClick={() => dialog.current?.close()}>Cancel</button>
             <button type="button" className={buttonClass(tone)} onClick={() => { dialog.current?.close(); if (form.current) send(new FormData(form.current)); }}>{submit}</button>
           </div>
@@ -76,5 +78,5 @@ export function AutoRefresh({ active }: { active: boolean }) {
 }
 
 export function PrintButton() {
-  return <button type="button" className={buttonClass("primary")} onClick={() => window.print()}>Print or save as PDF</button>;
+  return <button type="button" className={buttonClass("primary")} onClick={() => window.print()}><Icon name="report" className="size-4" />Print or save as PDF</button>;
 }

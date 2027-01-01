@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { removeDocument, startExtraction } from "@/app/actions";
 import { ActionForm, AutoRefresh } from "@/components/form";
-import { Empty, Notice, Panel, Tag } from "@/components/ui";
-import { Uploader } from "@/components/upload";
+import { Icon } from "@/components/icons";
+import { Empty, Notice, PageHeader, Panel, Tag } from "@/components/ui";
+import { FileBadge, Uploader } from "@/components/upload";
 import { formatTimestamp } from "@/lib/dates";
+import { withCurrentName } from "@/lib/brand";
 import { CATEGORY_LABEL } from "@/lib/labels";
 import { getConfig } from "@/server/config";
 import { getProviderStatus } from "@/server/llm";
@@ -29,26 +31,26 @@ export default async function Documents({ params }: { params: Promise<{ projectI
   const running = run?.status === "running";
   return (
     <>
-      <h1 className="sr-only">Documents</h1>
+      <PageHeader title="Documents" description="Start with the signed contract, its amendments, delivery and acceptance records, and a full invoice export." />
       <AutoRefresh active={running} />
       <Panel title="Add documents"><Uploader projectId={projectId} maxMb={getConfig().maxUploadMb} /></Panel>
 
       <Panel title="Source documents" flush>
         {documents.length === 0 ? <Empty title="No documents yet">Start with the signed contract and an invoice export.</Empty> : (
           <div className="overflow-x-auto">
-            <table className="table min-w-[680px]">
-              <thead><tr><th>File</th><th>Category</th><th>Text</th><th>Added</th><th><span className="sr-only">Actions</span></th></tr></thead>
+            <table className="table md:min-w-[680px]">
+              <thead><tr><th>File</th><th className="hidden md:table-cell">Category</th><th>Text</th><th className="hidden md:table-cell">Added</th><th><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
                 {documents.map((d) => (
                   <tr key={d.id}>
-                    <td><Link className="link break-all" href={`/projects/${projectId}/documents/${d.id}`}>{d.filename}</Link><div className="text-muted">{size(d.sizeBytes)}</div></td>
-                    <td>{CATEGORY_LABEL[d.category]}
-                      {d.category === "invoice_export" && d.parseStatus === "parsed" && !imported.has(d.id) && <div><Link className="link" href={`/projects/${projectId}/invoices/import/${d.id}`}>Map columns and import</Link></div>}
-                    </td>
-                    <td><Tag tone={d.parseStatus === "parsed" ? "positive" : d.parseStatus === "failed" ? "danger" : "neutral"}>{d.parseStatus === "parsed" ? "Read" : d.parseStatus === "failed" ? "Not readable" : "Waiting"}</Tag>
+                    <td><div className="flex items-start gap-3"><span className="hidden sm:block"><FileBadge extension={d.extension} /></span><div><Link className="link break-all" href={`/projects/${projectId}/documents/${d.id}`}>{d.filename}</Link><div className="text-muted"><span className="md:hidden">{CATEGORY_LABEL[d.category]}, </span>{size(d.sizeBytes)}</div>
+                      {d.category === "invoice_export" && d.parseStatus === "parsed" && !imported.has(d.id) && <Link className="link inline-flex items-center gap-1" href={`/projects/${projectId}/invoices/import/${d.id}`}>Map columns and import<Icon name="arrow" className="size-3.5" /></Link>}
+                    </div></div></td>
+                    <td className="hidden md:table-cell">{CATEGORY_LABEL[d.category]}</td>
+                    <td><Tag icon={d.parseStatus === "parsed" ? "check" : d.parseStatus === "failed" ? "alert" : undefined} tone={d.parseStatus === "parsed" ? "positive" : d.parseStatus === "failed" ? "danger" : "neutral"}>{d.parseStatus === "parsed" ? "Read" : d.parseStatus === "failed" ? "Not readable" : "Waiting"}</Tag>
                       {d.parseMessage && <p className="mt-1 max-w-xs text-[13px] text-muted">{d.parseMessage}</p>}
                     </td>
-                    <td className="whitespace-nowrap">{formatTimestamp(d.createdAt)}</td>
+                    <td className="hidden whitespace-nowrap md:table-cell">{formatTimestamp(d.createdAt)}</td>
                     <td className="right">
                       <ActionForm action={removeDocument} hidden={{ projectId, documentId: d.id }} submit="Remove" pendingLabel="Removing…" tone="danger" size="sm" label={`Remove ${d.filename}`}
                         confirm={{ title: `Remove ${d.filename}?`, body: "The file, its extracted text, and every obligation, evidence record, invoice and finding taken from it will be permanently deleted." }} />
@@ -64,9 +66,10 @@ export default async function Documents({ params }: { params: Promise<{ projectI
       <Panel title="Extract obligations and evidence" description="A language model proposes billing terms, delivery records, acceptances and matches. Nothing is accepted until you review it.">
         {run && (
           <div className="mb-5">
-            <Notice tone={running ? "neutral" : run.status === "succeeded" ? "positive" : "caution"} title={running ? "Extraction is running" : run.status === "succeeded" ? "Last extraction finished" : run.status === "partial" ? "Last extraction finished with errors" : "Last extraction failed"}>
+            <Notice tone={running ? "accent" : run.status === "succeeded" ? "positive" : "caution"} title={running ? "Extraction is running" : run.status === "succeeded" ? "Last extraction finished" : run.status === "partial" ? "Last extraction finished with errors" : "Last extraction failed"}>
+              {running && <p className="mb-1 flex items-center gap-2"><span aria-hidden="true" className="size-3.5 animate-spin rounded-full border-2 border-brand border-r-transparent" />This page updates when it finishes.</p>}
               <p>{run.provider}, {run.model}. Started {formatTimestamp(run.createdAt, true)}.{run.authorizedBy && ` Authorised by ${run.authorizedBy}.`}</p>
-              {run.error && <p>{run.error}</p>}
+              {run.error && <p>{withCurrentName(run.error)}</p>}
               <ul>{run.details.documents?.filter((d) => d.outcome === "failed").map((d) => <li key={d.documentId}>{names.get(d.documentId) ?? "Removed document"}: {d.message}</li>)}</ul>
               {run.details.notes?.map((n) => <p key={n}>{n}</p>)}
             </Notice>
@@ -83,10 +86,10 @@ export default async function Documents({ params }: { params: Promise<{ projectI
                 Obligations, evidence and invoice line descriptions already in this project are also sent, to suggest matches.
               </Notice>
               <fieldset className="mt-4">
-                <legend className="text-sm font-medium text-navy">Documents to send</legend>
-                {readable.map((d) => <label key={d.id} className="mt-2 flex items-start gap-2"><input type="checkbox" name="documentIds" value={d.id} defaultChecked className="mt-1.5" /><span className="break-all">{d.filename}</span></label>)}
+                <legend className="text-sm font-medium">Documents to send</legend>
+                {readable.map((d) => <label key={d.id} className="mt-2 flex min-h-11 items-center gap-3 rounded-control border border-line px-3.5 py-2 transition-colors duration-150 hover:bg-hover has-checked:border-brand/50 has-checked:bg-hover"><input type="checkbox" name="documentIds" value={d.id} defaultChecked /><span className="text-sm break-all">{d.filename}</span></label>)}
               </fieldset>
-              <label className="mt-4 flex items-start gap-2 border-t border-line pt-4 font-medium"><input type="checkbox" name="authorized" required className="mt-1.5" /><span>I am authorised to send these documents to this provider.</span></label>
+              <label className="mt-5 flex items-start gap-3 border-t border-line pt-5 font-medium"><input type="checkbox" name="authorized" required className="mt-1" /><span>I am authorised to send these documents to this provider.</span></label>
             </ActionForm>
           )}
       </Panel>

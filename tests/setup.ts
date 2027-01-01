@@ -5,7 +5,7 @@ import { afterAll } from "vitest";
 import { closeDb } from "@/server/db/client";
 
 // Every test file gets its own empty database and upload directory.
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "revenuelens-test-"));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "quorent-test-"));
 process.env.DATA_DIR = dir;
 process.env.OPERATOR_NAME = "Test operator";
 for (const key of ["LLM_PROVIDER", "ANTHROPIC_API_KEY", "ANTHROPIC_MODEL", "ANTHROPIC_EFFORT"]) delete process.env[key];

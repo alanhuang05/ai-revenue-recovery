@@ -40,6 +40,8 @@ async function perform(work: () => unknown, message?: string): Promise<ActionSta
     revalidatePath("/", "layout");
     return { ok: true, message: typeof result === "string" ? result : message };
   } catch (error) {
+    // A redirect arrives here as an exception. The navigation must still pick up what changed.
+    revalidatePath("/", "layout");
     unstable_rethrow(error);
     return { ok: false, error: explain(error) };
   }

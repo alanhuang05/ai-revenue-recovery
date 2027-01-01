@@ -1,6 +1,6 @@
 # Production readiness
 
-RevenueLens is ready to demonstrate and to run supervised pilots on one trusted machine. It is not ready to host.
+Quorent is ready to demonstrate and to run supervised pilots on one trusted machine. It is not ready to host.
 
 ## In place
 

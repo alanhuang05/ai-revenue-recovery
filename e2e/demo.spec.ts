@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 const figure = (page: Page, panel: string, label: string) =>
   page.getByRole("region", { name: panel, exact: true }).locator("dl > div", { has: page.getByText(label, { exact: true }) }).locator("dd").first();
-const tab = (page: Page, name: string) => page.getByRole("navigation", { name: "Project" }).getByRole("link", { name }).click();
+const tab = (page: Page, name: string) => page.getByRole("navigation", { name: "Project", exact: true }).getByRole("link", { name }).click();
 const noSidewaysScroll = async (page: Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
@@ -13,9 +13,9 @@ test("complete demo workflow", async ({ page }, info) => {
   const shot = async (name: string) => { await noSidewaysScroll(page); await page.screenshot({ path: `test-results/shots/${info.project.name}-${name}.png`, fullPage: true }); };
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Find the revenue your projects earned but never billed.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Find the revenue you’ve already earned.");
   await shot("1-landing");
-  await page.getByRole("button", { name: "Load demo project" }).click();
+  await page.getByRole("button", { name: "Explore the demo" }).first().click();
   await expect(page.getByText("Synthetic documents with prepared extraction results.")).toBeVisible();
 
   await tab(page, "Documents");
@@ -29,6 +29,11 @@ test("complete demo workflow", async ({ page }, info) => {
   await expect(page.getByRole("article", { name: "Obligation CO-1" })).toContainText("Changes the amount of an earlier obligation: M3");
   await expect(page.getByRole("region", { name: "Change Order CO-4" })).toContainText("Execution not confirmed");
   await shot("3-obligations");
+  const m1 = page.getByRole("article", { name: "Obligation M1" });
+  await m1.getByText("Correct M1").click();
+  const form = (await m1.getByLabel("Exact quotation").boundingBox())!;
+  expect(form.x + form.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await m1.getByText("Correct M1").click();
   await tab(page, "Evidence");
   await expect(page.getByRole("article", { name: "CO-4 response" })).toContainText("Ambiguous");
   await shot("4-evidence");
@@ -66,15 +71,91 @@ test("complete demo workflow", async ({ page }, info) => {
   await tab(page, "Report");
   await expect(page.getByRole("heading", { name: "Revenue assurance assessment" })).toBeVisible();
   await expect(page.getByRole("table", { name: "Reconciliation statement" })).toContainText("$118,000.00");
-  await expect(page.getByRole("cell", { name: "M3: Core Portal Build, as changed by CO-1" })).toBeVisible();
+  // A table on wide screens, a list on narrow ones.
+  const m3 = page.getByRole(info.project.name === "mobile" ? "listitem" : "row").filter({ hasText: "M3: Core Portal Build, as changed by CO-1" }).filter({ visible: true });
+  await expect(m3).toContainText("$37,000.00");
   await shot("8-report");
   const csv = await page.request.get(page.url().replace("/projects/", "/api/projects/").replace(/report$/, "report.csv"));
+  expect(csv.headers()["content-disposition"]).toContain("quorent-findings.csv");
   expect(await csv.text()).toContain("M4: accepted milestone not invoiced,Confirmed,yes,USD,15000.00,0.00,15000.00");
 
   await page.goto("/dashboard");
   await expect(figure(page, "Billing discrepancies", "Confirmed")).toHaveText("$15,000.00");
   await shot("9-dashboard");
   expect(problems).toEqual([]);
+});
+
+test("public page explains the product and its demonstrations can be controlled", async ({ page }, info) => {
+  const problems: string[] = [];
+  page.on("pageerror", (e) => problems.push(e.message));
+  page.on("console", (m) => { if (m.type() === "error") problems.push(m.text()); });
+  const outside: string[] = [];
+  page.on("request", (r) => { if (!r.url().startsWith("http://127.0.0.1") && !r.url().startsWith("data:")) outside.push(r.url()); });
+  await page.goto("/");
+  await expect(page).toHaveTitle("Quorent");
+
+  const demo = page.getByTestId("hero-demo");
+  await demo.scrollIntoViewIfNeeded();
+  await expect(demo).toHaveAttribute("data-stage", "2");
+  await demo.getByRole("button", { name: "Pause" }).click();
+  const held = await demo.getAttribute("data-stage");
+  await page.waitForTimeout(3500);
+  await expect(demo).toHaveAttribute("data-stage", held!);
+  await demo.getByRole("button", { name: "Play" }).click();
+  await expect(demo).toHaveAttribute("data-stage", "6", { timeout: 16_000 });
+  await expect(demo.getByText("$23,000", { exact: true })).toBeVisible();
+  await expect(demo.getByRole("button", { name: "Replay" })).toBeVisible();
+
+  const steps = page.getByRole("tablist", { name: "Product walkthrough" });
+  await steps.getByRole("tab", { name: "Extract obligations" }).click();
+  await expect(page.getByRole("tabpanel", { name: "Extract obligations" })).toContainText("Needs review");
+  await page.keyboard.press("ArrowRight");
+  await expect(steps.getByRole("tab", { name: "Match delivery evidence" })).toBeFocused();
+  await expect(page.getByRole("tabpanel", { name: "Match delivery evidence" })).toContainText("Confirming our acceptance of Milestone M4");
+  await page.keyboard.press("End");
+  await expect(page.getByRole("tabpanel", { name: "Review findings" })).toContainText("$15,000");
+
+  await page.getByRole("tab", { name: /^M2/ }).click();
+  await expect(page.getByRole("tabpanel", { name: /^M2/ })).toContainText("INV-2048");
+
+  // Every in-page link leads somewhere.
+  for (const href of await page.locator('a[href^="#"]').evaluateAll((links) => links.map((a) => a.getAttribute("href")!))) await expect(page.locator(href)).toHaveCount(1);
+  if (info.project.name === "mobile") {
+    await page.getByRole("button", { name: "Open menu" }).click();
+    await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "How it works" }).click();
+    await expect(page.getByRole("button", { name: "Open menu" })).toHaveAttribute("aria-expanded", "false");
+    await page.getByRole("button", { name: "Open menu" }).click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Open menu" })).toBeVisible();
+  }
+  await noSidewaysScroll(page);
+  expect(await page.content()).not.toMatch(/revenue[-_ ]?lens/i);
+  expect(outside).toEqual([]);
+  expect(problems).toEqual([]);
+});
+
+test("reduced motion shows the finished demonstration", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const demo = page.getByTestId("hero-demo");
+  await expect(demo.getByText("$23,000", { exact: true })).toBeVisible();
+  await page.waitForTimeout(2500);
+  await expect(demo).toHaveAttribute("data-stage", "6");
+  await expect(demo.getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Conservative with uncertainty" })).toHaveCSS("opacity", "1");
+});
+
+test("new projects appear in the navigation at once", async ({ page }, info) => {
+  await page.goto("/dashboard");
+  if (info.project.name === "mobile") await page.getByRole("button", { name: "Open menu" }).click();
+  await page.getByRole("link", { name: "New assessment" }).first().click();
+  for (const [label, value] of [["Customer name", "Cobalt Retail"], ["Project name", "Store locator"], ["Original contract value", "5000"], ["Period start", "2026-01-01"], ["Period end", "2026-03-31"]] as const) await page.getByLabel(label).fill(value);
+  await page.getByRole("button", { name: "Create assessment" }).click();
+  await expect(page.getByRole("navigation", { name: "Project", exact: true }).getByRole("link", { name: "Documents" })).toHaveAttribute("aria-current", "page");
+  await tab(page, "Overview");
+  await page.getByRole("button", { name: "Delete project" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete project" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
 });
 
 test("real project without a model provider", async ({ page }) => {

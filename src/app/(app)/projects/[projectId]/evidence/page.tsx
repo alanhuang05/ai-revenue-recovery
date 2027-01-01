@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { linkEvidence, reviewEvidence, saveEvidence, setLinkStatus } from "@/app/actions";
 import { ActionForm } from "@/components/form";
-import { Disclosure, Empty, Field, Options, Panel, Quote, RecordTag, Tag } from "@/components/ui";
+import { Disclosure, Empty, Field, Options, PageHeader, Panel, Quote, RecordTag, Tag } from "@/components/ui";
+import { Icon } from "@/components/icons";
 import { formatDate } from "@/lib/dates";
 import { DECISION_LABEL, DELIVERY_LABEL, SCOPE_LABEL } from "@/lib/labels";
 import { listObligations } from "@/server/services/contracts";
@@ -53,57 +54,54 @@ export default async function Evidence({ params }: { params: Promise<{ projectId
 
   const list = (kind: EvidenceKind, records: (Delivery | Acceptance)[]) => (
     <>
-      {records.length === 0 && <Empty title="None recorded">{documents.length ? "Extract evidence from your documents, or add it by hand." : "Upload delivery or acceptance documents first."}</Empty>}
+      {records.length === 0 && <Empty icon="evidence" title="None recorded">{documents.length ? "Extract evidence from your documents, or add it by hand." : "Upload delivery or acceptance documents first."}</Empty>}
       {records.map((r) => {
         const own = links.filter((l) => (kind === "delivery" ? l.deliveryId : l.acceptanceId) === r.id && refs.has(l.obligationId));
         return (
-          <article key={r.id} aria-label={r.title} className={`border-b border-line px-4 py-4 sm:px-5 ${r.reviewStatus === "rejected" ? "opacity-60" : ""}`}>
+          <article key={r.id} aria-label={r.title} className={`border-b border-line px-4 py-5 sm:px-6 ${r.reviewStatus === "rejected" ? "bg-canvas" : ""}`}>
             <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <h3 className="font-semibold">{r.title}</h3>
+              <h3 className="text-base font-semibold">{r.title}</h3>
               <div className="flex flex-wrap gap-2">
-                {"decision" in r ? <Tag tone={r.decision === "accepted" ? "neutral" : "caution"}>{DECISION_LABEL[r.decision]}</Tag> : <>{r.scope === "possibly_out_of_scope" && <Tag tone="caution">{SCOPE_LABEL[r.scope]}</Tag>}<Tag>{DELIVERY_LABEL[r.status]}</Tag></>}
+                {"decision" in r ? <Tag tone={r.decision === "accepted" ? "neutral" : "caution"} icon={r.decision === "ambiguous" ? "alert" : undefined}>{DECISION_LABEL[r.decision]}</Tag> : <>{r.scope === "possibly_out_of_scope" && <Tag tone="caution">{SCOPE_LABEL[r.scope]}</Tag>}<Tag>{DELIVERY_LABEL[r.status]}</Tag></>}
                 <RecordTag status={r.reviewStatus} />
               </div>
             </div>
-            <p className="mb-2 text-sm text-muted">{r.date ? formatDate(r.date) : "No date stated"}{"acceptedBy" in r && r.acceptedBy ? `, ${r.acceptedBy}` : ""}</p>
+            <p className="mb-3 text-sm text-muted">{r.date ? formatDate(r.date) : "No date stated"}{"acceptedBy" in r && r.acceptedBy ? `, ${r.acceptedBy}` : ""}</p>
             <Quote text={r.quote} verified={r.quoteVerified} source={r.documentId ? names.get(r.documentId) : null} href={`/projects/${projectId}/documents/${r.documentId}${r.sectionId ? `#${r.sectionId}` : ""}`} />
             <div className="mt-3 space-y-2 text-sm">
               {own.length === 0 && <p className="text-muted">Not linked to an obligation.</p>}
               {own.map((l) => (
                 <div key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span>Supports <strong>{refs.get(l.obligationId)!.ref}</strong></span>
-                  <Tag tone={l.status === "confirmed" ? "positive" : l.status === "suggested" ? "caution" : "neutral"}>{{ confirmed: "Link confirmed", suggested: "Suggested", rejected: "Link rejected" }[l.status]}</Tag>
+                  <span className="inline-flex items-center gap-1.5"><Icon name="link" className="size-4 text-brand" /><span>Supports <strong className="font-semibold">{refs.get(l.obligationId)!.ref}</strong></span></span>
+                  <Tag tone={l.status === "confirmed" ? "accent" : l.status === "suggested" ? "caution" : "neutral"}>{{ confirmed: "Link confirmed", suggested: "Suggested", rejected: "Link rejected" }[l.status]}</Tag>
                   {l.status !== "confirmed" && <ActionForm action={setLinkStatus} hidden={{ projectId, linkId: l.id, status: "confirmed" }} submit="Confirm link" size="sm" tone="secondary" label={`Confirm link from ${r.title} to ${refs.get(l.obligationId)!.ref}`} />}
                   {l.status !== "rejected" && <ActionForm action={setLinkStatus} hidden={{ projectId, linkId: l.id, status: "rejected" }} submit="Reject link" size="sm" tone="secondary" label={`Reject link from ${r.title} to ${refs.get(l.obligationId)!.ref}`} />}
                   {l.rationale && <span className="text-muted">{l.rationale}</span>}
                 </div>
               ))}
             </div>
-            <div className="mt-3 flex flex-wrap items-start gap-3">
+            <div className="mt-4 flex flex-wrap items-start gap-2">
               {r.reviewStatus !== "confirmed" && <ActionForm action={reviewEvidence} hidden={{ projectId, kind, evidenceId: r.id, status: "confirmed" }} submit="Confirm record" size="sm" label={`Confirm ${r.title}`} />}
               {r.reviewStatus !== "rejected" && <ActionForm action={reviewEvidence} hidden={{ projectId, kind, evidenceId: r.id, status: "rejected" }} submit="Reject" size="sm" tone="secondary" label={`Reject ${r.title}`} />}
-            </div>
             <Disclosure summary="Link or correct">
               <div className="space-y-6">
                 <ActionForm action={linkEvidence} hidden={{ projectId, kind, evidenceId: r.id }} submit="Link" tone="secondary">
                   <Field label="Obligation this supports"><select className="field" name="obligationId" defaultValue=""><option value="">Choose an obligation</option>{obligations.map((o) => <option key={o.id} value={o.id}>{o.ref}: {o.description}</option>)}</select></Field>
                 </ActionForm>
-                <div className="border-t border-line pt-4"><EvidenceForm projectId={projectId} kind={kind} documents={documents} record={r} /></div>
+                <div className="border-t border-line pt-5"><EvidenceForm projectId={projectId} kind={kind} documents={documents} record={r} /></div>
               </div>
-            </Disclosure>
+            </Disclosure></div>
           </article>
         );
       })}
-      {documents.length > 0 && <div className="px-4 py-4 sm:px-5"><Disclosure summary={kind === "delivery" ? "Add delivery evidence" : "Add acceptance evidence"}><EvidenceForm projectId={projectId} kind={kind} documents={documents} /></Disclosure></div>}
+      {documents.length > 0 && <div className="px-4 py-3 sm:px-6"><Disclosure summary={kind === "delivery" ? "Add delivery evidence" : "Add acceptance evidence"}><EvidenceForm projectId={projectId} kind={kind} documents={documents} /></Disclosure></div>}
     </>
   );
   return (
     <>
-      <div>
-        <h1 className="text-xl font-semibold">Delivery and acceptance evidence</h1>
-        <p className="max-w-3xl text-muted">These records show whether a billing condition was met. Confirm that each says what it claims, and that it is linked to the right obligation.</p>
+      <PageHeader title="Delivery and acceptance evidence" description="These records show whether a billing condition was met. Confirm that each says what it claims, and that it is linked to the right obligation.">
         {!obligations.length && <p className="mt-2 text-sm"><Link className="link" href={`/projects/${projectId}/obligations`}>Record obligations</Link> before linking evidence.</p>}
-      </div>
+      </PageHeader>
       <Panel title="Customer acceptance" flush>{list("acceptance", listAcceptance(projectId))}</Panel>
       <Panel title="Delivery" flush>{list("delivery", listDelivery(projectId))}</Panel>
     </>

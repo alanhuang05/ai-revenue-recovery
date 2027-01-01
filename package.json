@@ -1,5 +1,5 @@
 {
-  "name": "revenuelens",
+  "name": "quorent",
   "version": "0.1.0",
   "private": true,
   "engines": {
@@ -16,12 +16,13 @@
     "test:e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
     "demo:build": "tsx scripts/build-demo-fixtures.ts",
+    "brand:build": "tsx scripts/build-brand-assets.ts",
     "check": "npm run lint && npm run typecheck && npm run test && npm run build && npm run test:e2e"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
-    "@fontsource/ibm-plex-sans": "^6.0.2",
-    "@fontsource/ibm-plex-serif": "^6.0.2",
+    "@fontsource-variable/geist": "^6.0.2",
+    "@fontsource-variable/geist-mono": "^6.0.2",
     "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4",
     "jszip": "^3.10.2",

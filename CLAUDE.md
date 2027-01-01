@@ -1,12 +1,13 @@
-# RevenueLens
+# Quorent
 
-Local, single-operator app that reconciles contracts, delivery evidence and invoices. Read `docs/ARCHITECTURE.md` first and `docs/RECONCILIATION_RULES.md` before touching the engine.
+Local, single-operator app that reconciles contracts, delivery evidence and invoices. Read `docs/ARCHITECTURE.md` first and `docs/RECONCILIATION_RULES.md` before touching the engine. For anything visible, read `docs/BRAND.md`.
 
 ## Commands
 
 - `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test`
 - `npm run build` before `npm run test:e2e`, which tests the production build
 - `npm run db:generate` after changing `src/server/db/schema.ts`. Never edit a migration that has been applied
+- `npm run brand:build` after changing the logo shapes
 - `npm run demo:build` after changing demo documents. Commit the files and `src/demo/manifest.json` together
 
 ## Rules
@@ -20,4 +21,5 @@ Local, single-operator app that reconciles contracts, delivery evidence and invo
 - When evidence is incomplete, return `insufficient_evidence`. Do not widen what counts as missed billing without a test for the false-positive case.
 - Never log document text, or put it in audit events or error messages.
 - Any new external call needs explicit operator authorisation in the interface.
+- The public page takes its figures from `src/demo/showcase.ts`. Never type an amount into it.
 - The demo must reconcile to $23,000 in `tests/demo.test.ts`.

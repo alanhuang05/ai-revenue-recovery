@@ -1,6 +1,6 @@
-# RevenueLens
+# Quorent
 
-RevenueLens compares what a contract allows you to bill, what was delivered and accepted, and what was invoiced. It reports the differences with quotations from the source documents, and a person decides on each one.
+Quorent compares what a contract allows you to bill, what was delivered and accepted, and what was invoiced. It reports the differences with quotations from the source documents, and a person decides on each one.
 
 This is a local validation build for one operator. It has no sign-in and must not be exposed to a network. See [production readiness](docs/PRODUCTION_READINESS.md).
 
@@ -13,7 +13,7 @@ npm install
 npm run dev
 ```
 
-Open http://127.0.0.1:3000 and choose **Load demo project**. No API key or configuration is needed. The database is created on first use in `data/`.
+Open http://127.0.0.1:3000 and choose **Explore the demo**. No API key or configuration is needed. The database is created on first use in `data/`.
 
 For a faster production build, run `npm run build` and then `npm start`.
 
@@ -88,8 +88,9 @@ CN-0007,2026-06-22,Credit note,1,"Credit against INV-2063","-1,500.00",USD,Appli
 - Files and the database stay in `DATA_DIR`. Uploaded files get generated names and are never served back. The app shows only extracted text.
 - Data leaves the machine only when you authorise an extraction.
 - Removing a document deletes its file, text and every record taken from it. Deleting a project deletes everything, including its audit log. SQLite overwrites deleted content. Your own backups, disk snapshots and the model provider's copies are not affected.
-- Files are not encrypted by RevenueLens. Use full-disk encryption.
+- Files are not encrypted by Quorent. Use full-disk encryption.
 - Logs contain error types, never document content.
+- New databases are named `quorent.db`. A `revenuelens.db` file, from before the product was renamed, is still used where it is.
 
 ## Tests
 
@@ -100,7 +101,9 @@ CN-0007,2026-06-22,Credit note,1,"Credit against INV-2063","-1,500.00",USD,Appli
 | `npm run test:e2e` | Browser tests at desktop and mobile sizes. Run `npm run build` first, and `npx playwright install chromium` once |
 | `npm run check` | All of the above |
 
-No test makes an external request. The Anthropic integration is tested with the real SDK against a local stand-in, so **extraction quality with a live model has not been measured**.
+`npm run dev` and the tests need no network access. To retake the review screenshots, start the app on an empty `DATA_DIR` and run `node scripts/review-screenshots.mjs <address>`. They go to `review/`, which Git ignores.
+
+No test makes an external request. The Anthropic integration is tested with the real SDK against a local stand-in, so **extraction quality with a live model has not been measured**. See [testing live extraction](docs/LIVE_EXTRACTION_TEST.md) before using it.
 
 ## Known limitations
 
@@ -110,11 +113,13 @@ No test makes an external request. The Anthropic integration is tested with the 
 - Text layout is lost in parsing, so complex PDF tables may need manual correction.
 - An invoice's lines share one status.
 - Extraction runs inside the app. Stopping the app interrupts it, and you need to start it again.
-- Invoice completeness rests on your attestation. RevenueLens cannot check it.
+- Invoice completeness rests on your attestation. Quorent cannot check it.
 
 ## More
 
 - [Pilot operator guide](docs/PILOT_GUIDE.md)
 - [Reconciliation rules](docs/RECONCILIATION_RULES.md)
 - [Architecture, including extraction](docs/ARCHITECTURE.md)
+- [Testing live extraction](docs/LIVE_EXTRACTION_TEST.md)
+- [Brand and interface](docs/BRAND.md)
 - [Production readiness](docs/PRODUCTION_READINESS.md)

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { acknowledgeImport, matchLine, setCoverage, setLinkStatus, suggestMatches, updateLine } from "@/app/actions";
 import { ActionForm } from "@/components/form";
-import { Disclosure, Empty, Field, Money, Notice, Options, Panel, Tag } from "@/components/ui";
+import { Disclosure, Empty, Field, Money, Notice, Options, PageHeader, Panel, Tag } from "@/components/ui";
 import { formatDate } from "@/lib/dates";
 import { COVERAGE_LABEL, INVOICE_STATUS_LABEL } from "@/lib/labels";
 import { toDecimalString } from "@/lib/money";
@@ -28,17 +28,14 @@ export default async function Invoices({ params }: { params: Promise<{ projectId
   const total = invoices.filter((i) => i.status !== "draft" && i.status !== "void").flatMap((i) => i.lines).filter((l) => !l.excluded).reduce((sum, l) => sum + l.amountMinor, 0);
   return (
     <>
-      <div>
-        <h1 className="text-xl font-semibold">Invoices</h1>
-        <p className="max-w-3xl text-muted">Invoiced amounts only. RevenueLens does not track whether an invoice was paid.</p>
-      </div>
+      <PageHeader title="Invoices" description="Invoiced amounts only. Quorent does not track whether an invoice was paid." />
       {waiting.map((d) => <Notice key={d.id} tone="caution" title={`${d.filename} has not been imported`}><Link className="link" href={`/projects/${projectId}/invoices/import/${d.id}`}>Map columns and import</Link></Notice>)}
 
       <Panel title="Export coverage" description="A missing invoice only matters if the export is complete. Without your attestation, gaps are reported as insufficient evidence."
-        actions={<Tag tone={project.coverageStatus === "complete" ? "positive" : "caution"}>{COVERAGE_LABEL[project.coverageStatus]}</Tag>}>
+        actions={<Tag tone={project.coverageStatus === "complete" ? "accent" : "caution"} icon={project.coverageStatus === "complete" ? "check" : undefined}>{COVERAGE_LABEL[project.coverageStatus]}</Tag>}>
         {project.coverageStart && <p className="text-sm">{formatDate(project.coverageStart)} to {formatDate(project.coverageEnd)}</p>}
         {project.coverageNote && <p className="text-sm text-muted">{project.coverageNote}</p>}
-        <Disclosure summary="Set coverage">
+        <div className="mt-2"><Disclosure summary="Set coverage">
           <ActionForm action={setCoverage} hidden={{ projectId }} submit="Save coverage">
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label="Completeness"><select className="field" name="status" defaultValue={project.coverageStatus}><Options labels={COVERAGE_LABEL} /></select></Field>
@@ -47,15 +44,15 @@ export default async function Invoices({ params }: { params: Promise<{ projectId
               <Field className="sm:col-span-3" label="Basis" hint="For example: full customer ledger exported by finance, including credits and voids"><input className="field" name="note" defaultValue={project.coverageNote ?? ""} /></Field>
             </div>
           </ActionForm>
-        </Disclosure>
+        </Disclosure></div>
       </Panel>
 
       <Panel title="Imports" flush>
-        {imports.length === 0 ? <Empty title="No invoices imported"><Link className="link" href={`/projects/${projectId}/documents`}>Upload a CSV</Link> in the invoice export category.</Empty> : imports.map((i) => (
-          <div key={i.id} className="border-b border-line px-4 py-3 last:border-0 sm:px-5">
+        {imports.length === 0 ? <Empty icon="invoices" title="No invoices imported"><Link className="link" href={`/projects/${projectId}/documents`}>Upload a CSV</Link> in the invoice export category.</Empty> : imports.map((i) => (
+          <div key={i.id} className="border-b border-line px-4 py-4 last:border-0 sm:px-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="font-medium break-all">{i.filename}</p>
-              <Tag tone={i.status === "complete" ? "positive" : i.acknowledgedNote ? "neutral" : "danger"}>{i.status === "complete" ? "Imported" : i.acknowledgedNote ? "Incomplete, acknowledged" : "Incomplete"}</Tag>
+              <Tag icon={i.status === "complete" ? "check" : undefined} tone={i.status === "complete" ? "positive" : i.acknowledgedNote ? "neutral" : "danger"}>{i.status === "complete" ? "Imported" : i.acknowledgedNote ? "Incomplete, acknowledged" : "Incomplete"}</Tag>
             </div>
             <p className="text-sm text-muted">{i.totalRows} rows: {i.importedRows} imported, {i.duplicateRows} repeated and skipped, {i.errorRows} failed.</p>
             {i.issues.length > 0 && <ul className="mt-2 space-y-1 text-sm">{i.issues.map((issue, n) => <li key={n} className={issue.level === "error" ? "text-danger" : ""}>{issue.row ? `Row ${issue.row}: ` : ""}{issue.message}</li>)}</ul>}
@@ -71,7 +68,7 @@ export default async function Invoices({ params }: { params: Promise<{ projectId
 
       <Panel title="Invoice lines" description="Each line should be matched to the obligation it bills, or marked as unrelated." flush
         actions={invoices.length ? <ActionForm action={suggestMatches} hidden={{ projectId }} submit="Suggest matches by reference" pendingLabel="Checking…" size="sm" tone="secondary" /> : undefined}>
-        {invoices.length === 0 ? <Empty title="No invoice lines" /> : (
+        {invoices.length === 0 ? <Empty icon="invoices" title="No invoice lines" /> : (
           <div className="overflow-x-auto">
             <table className="table min-w-[860px]">
               <thead><tr><th>Invoice</th><th className="w-[38%]">Description</th><th>Status</th><th>Obligation</th><th className="right">Amount</th></tr></thead>
@@ -81,7 +78,7 @@ export default async function Invoices({ params }: { params: Promise<{ projectId
                   const counted = !line.excluded && invoice.status !== "draft" && invoice.status !== "void";
                   return (
                     <tr key={line.id} className={counted ? "" : "text-muted"}>
-                      <td><strong className="font-medium">{invoice.number}</strong><div className="whitespace-nowrap text-muted">{formatDate(invoice.invoiceDate)}</div>{invoice.isCredit && <Tag>Credit</Tag>}</td>
+                      <td><strong className="font-semibold whitespace-nowrap">{invoice.number}</strong><div className="whitespace-nowrap text-muted">{formatDate(invoice.invoiceDate)}</div>{invoice.isCredit && <Tag>Credit</Tag>}</td>
                       <td>
                         {line.description}{line.edited && <span className="text-muted"> (corrected)</span>}
                         <Disclosure summary={`Match or correct ${invoice.number}`}>
@@ -94,7 +91,7 @@ export default async function Invoices({ params }: { params: Promise<{ projectId
                                   <input aria-label={`Amount for obligation ${n + 1}`} className="field num" name="splitAmount" placeholder="Whole line" defaultValue={own[n]?.allocatedMinor != null ? toDecimalString(own[n]!.allocatedMinor!, invoice.currency) : ""} />
                                 </div>
                               ))}
-                              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="unrelated" defaultChecked={line.unrelated} />Not related to any obligation here</label>
+                              <label className="flex min-h-10 items-center gap-2.5 text-sm"><input type="checkbox" name="unrelated" defaultChecked={line.unrelated} />Not related to any obligation here</label>
                             </ActionForm>
                             <div className="border-t border-line pt-4">
                               <ActionForm action={updateLine} hidden={{ projectId, lineId: line.id }} submit="Save correction" tone="secondary">
@@ -103,7 +100,7 @@ export default async function Invoices({ params }: { params: Promise<{ projectId
                                   <Field label="Amount"><input className="field num" name="amount" defaultValue={toDecimalString(line.amountMinor, invoice.currency)} /></Field>
                                   <Field label="Invoice status"><select className="field" name="status" defaultValue={invoice.status}><Options labels={INVOICE_STATUS_LABEL} /></select></Field>
                                 </div>
-                                <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" name="excluded" defaultChecked={line.excluded} />Leave this line out as a repeat</label>
+                                <label className="mt-3 flex min-h-10 items-center gap-2.5 text-sm"><input type="checkbox" name="excluded" defaultChecked={line.excluded} />Leave this line out as a repeat</label>
                               </ActionForm>
                             </div>
                           </div>
@@ -114,7 +111,7 @@ export default async function Invoices({ params }: { params: Promise<{ projectId
                         {own.length === 0 && (line.unrelated ? "Unrelated" : <Tag tone="caution">Not matched</Tag>)}
                         {own.map((l) => (
                           <div key={l.id} className="mb-1">
-                            <strong className="font-medium">{refs.get(l.obligationId)!.ref}</strong>{l.allocatedMinor !== null && <> <Money minor={l.allocatedMinor} currency={invoice.currency} /></>}{" "}
+                            <strong className="font-semibold">{refs.get(l.obligationId)!.ref}</strong>{l.allocatedMinor !== null && <> <Money minor={l.allocatedMinor} currency={invoice.currency} /></>}{" "}
                             {l.status === "suggested" && (
                               <><Tag tone="caution">Suggested</Tag>
                                 <div className="mt-1 flex gap-1">
@@ -130,7 +127,7 @@ export default async function Invoices({ params }: { params: Promise<{ projectId
                   );
                 }))}
               </tbody>
-              <tfoot><tr className="font-semibold text-navy"><td colSpan={4}>Total invoiced, net of credits. Drafts, voids and excluded lines are not counted.</td><td className="right"><Money minor={total} currency={project.currency} /></td></tr></tfoot>
+              <tfoot><tr className="font-semibold"><td colSpan={4}>Total invoiced, net of credits. Drafts, voids and excluded lines are not counted.</td><td className="right"><Money minor={total} currency={project.currency} /></td></tr></tfoot>
             </table>
           </div>
         )}

@@ -58,6 +58,11 @@ export function listProjects(): ProjectListItem[] {
   });
 }
 
+/** Just enough to draw the navigation. */
+export function listProjectNames() {
+  return getDb().select({ id: projects.id, name: projects.name, customerName: projects.customerName, isDemo: projects.isDemo }).from(projects).orderBy(desc(projects.updatedAt)).all();
+}
+
 export function latestReconciliation(projectId: string) {
   return getDb().select().from(analysisRuns)
     .where(and(eq(analysisRuns.projectId, projectId), eq(analysisRuns.kind, "reconciliation"), eq(analysisRuns.status, "succeeded")))

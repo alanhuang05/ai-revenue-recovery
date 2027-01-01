@@ -28,6 +28,6 @@ export async function GET(_: Request, { params }: { params: Promise<{ projectId:
     ]),
   ];
   return new Response(`\ufeff${rows.map((r) => r.map(csvCell).join(",")).join("\r\n")}\r\n`, {
-    headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="revenuelens-findings.csv"', "cache-control": "no-store" },
+    headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="quorent-findings.csv"', "cache-control": "no-store" },
   });
 }

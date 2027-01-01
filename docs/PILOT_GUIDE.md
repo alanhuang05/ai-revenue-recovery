@@ -5,6 +5,7 @@ How to run a retrospective revenue assessment for a software consulting firm.
 ## Before you start
 
 - Agree in writing what you will review, who sees the results, and when you will delete the data.
+- If you plan to use automatic extraction, complete the [live extraction test](LIVE_EXTRACTION_TEST.md) with synthetic documents first.
 - Get explicit permission before sending documents to a model provider. If you do not have it, leave the provider unconfigured and enter records by hand.
 - Choose one finished or mature fixed-fee project with milestones and at least one change order. Avoid time and materials work.
 - Use an encrypted machine that only you can access.
@@ -36,7 +37,7 @@ Ask finance one question and write down the answer: *does this export contain ev
 - Confirm only what they agree was billable and not invoiced. Dismiss with a reason. Defer if someone needs to check.
 - Say "potentially missed billing", not "lost revenue". Invoiced does not mean paid, and a finding is not a legal claim.
 - Present scope exposure as a process observation, not as money owed.
-- The customer decides whether to invoice. RevenueLens does not contact anyone or create invoices.
+- The customer decides whether to invoice. Quorent does not contact anyone or create invoices.
 
 ## Record for each pilot
 
