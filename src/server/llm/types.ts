@@ -11,6 +11,9 @@ export type LlmRequest = {
   linkItems?: LinkItem[];
 };
 
+/** What one provider call used. Reported even when the answer is then refused or unusable, because it is still billed. */
+export type LlmUsage = { inputTokens: number; outputTokens: number };
+
 /** Returns parsed but unvalidated JSON. The pipeline validates every response itself. */
 export interface LlmProvider {
   readonly name: string;

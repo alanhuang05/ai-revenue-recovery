@@ -48,6 +48,7 @@ Copy `.env.example` to `.env.local` and restart.
 | `ANTHROPIC_API_KEY` | empty | Required with the provider |
 | `ANTHROPIC_MODEL` | empty | Required with the provider, for example `claude-opus-5-6` |
 | `ANTHROPIC_EFFORT` | model default | `low`, `medium`, `high`, `xhigh` or `max` |
+| `ANTHROPIC_TIMEOUT_SECONDS` | `600` | Longest wait for one request, from 10 to 3600 |
 | `ALLOWED_HOSTS` | empty | Extra hostnames that may reach the app |
 
 ### Automatic extraction
@@ -57,6 +58,14 @@ With a provider configured, the Documents page lists exactly which files will be
 Check your provider agreement and data retention terms before sending customer documents. Some models have minimum retention periods: Claude Opus 5.6, for example, requires 30-day retention.
 
 Without a provider, enter obligations and evidence by hand. Reconciliation works the same way.
+
+A mistake in these settings is explained on the Documents page and turns extraction off. The rest of the app keeps working.
+
+## When records change
+
+Any change to documents, obligations, evidence, invoices or coverage makes the findings out of date. Until you run the reconciliation again, findings cannot be decided or exported, and the project is left out of dashboard totals. A reviewed finding reopens, with the reason, if its terms, evidence or invoice lines changed. See [the rules](docs/RECONCILIATION_RULES.md#running-again).
+
+The demo has its own section on the dashboard and never counts towards the totals. Totals are shown per currency.
 
 ## Input files
 
@@ -99,9 +108,19 @@ CN-0007,2026-06-22,Credit note,1,"Credit against INV-2063","-1,500.00",USD,Appli
 | `npm run lint`, `npm run typecheck` | Static checks |
 | `npm test` | Unit and integration tests |
 | `npm run test:e2e` | Browser tests at desktop and mobile sizes. Run `npm run build` first, and `npx playwright install chromium` once |
+| `npm run eval` | Offline check of the extraction evaluation. Uses no model |
 | `npm run check` | All of the above |
 
 `npm run dev` and the tests need no network access. To retake the review screenshots, start the app on an empty `DATA_DIR` and run `node scripts/review-screenshots.mjs <address>`. They go to `review/`, which Git ignores.
+
+### Extraction evaluation
+
+| Command | What it does |
+| --- | --- |
+| `npm run eval:check` | Checks your key and model. Sends no documents |
+| `npm run eval:live` | Sends the synthetic documents to the configured provider and scores the results. Billed to your account |
+
+Reports go to `evaluation/results/`, which Git ignores. See [extraction evaluation](docs/EVALUATION.md).
 
 No test makes an external request. The Anthropic integration is tested with the real SDK against a local stand-in, so **extraction quality with a live model has not been measured**. See [testing live extraction](docs/LIVE_EXTRACTION_TEST.md) before using it.
 
@@ -120,6 +139,8 @@ No test makes an external request. The Anthropic integration is tested with the 
 - [Pilot operator guide](docs/PILOT_GUIDE.md)
 - [Reconciliation rules](docs/RECONCILIATION_RULES.md)
 - [Architecture, including extraction](docs/ARCHITECTURE.md)
+- [Pilot results template](docs/PILOT_RESULTS_TEMPLATE.md)
+- [Extraction evaluation](docs/EVALUATION.md)
 - [Testing live extraction](docs/LIVE_EXTRACTION_TEST.md)
 - [Brand and interface](docs/BRAND.md)
 - [Production readiness](docs/PRODUCTION_READINESS.md)

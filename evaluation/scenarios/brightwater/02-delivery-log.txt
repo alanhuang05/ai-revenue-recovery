@@ -1,0 +1,9 @@
+FERNHILL DIGITAL
+Delivery log: Brightwater booking platform
+Synthetic evaluation document. All parties and amounts are fictional.
+
+2026-02-06  Phase P1 finished. Discovery report v1.0 sent to Brightwater.
+
+2026-05-15  Phase P2 finished. Booking platform released to all nine clinics.
+
+2026-06-12  Phase P3 finished. The sixth and last staff training session was delivered.

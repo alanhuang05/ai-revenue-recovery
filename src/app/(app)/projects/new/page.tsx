@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { createProject } from "@/app/actions";
 import { ActionForm } from "@/components/form";
+import { NeededDocuments } from "@/components/checklist";
 import { Field, PageHeader, Panel } from "@/components/ui";
 import { SUPPORTED_CURRENCIES } from "@/lib/money";
 
@@ -23,6 +24,14 @@ export default function NewProject() {
             <Field label="Period end" hint="Conditions met after this date are not assessed."><input className="field" type="date" name="periodEnd" required /></Field>
           </div>
         </ActionForm>
+      </Panel>
+      <Panel title="Have these ready" description="You upload them in the next step." flush><NeededDocuments /></Panel>
+      <Panel title="Who does what">
+        <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[9rem_1fr]">
+          <dt className="font-semibold">Quorent extracts</dt><dd className="text-muted">Billing terms, delivery records and acceptances, each with a quotation. This needs a model provider. Otherwise you enter them.</dd>
+          <dt className="font-semibold">You confirm</dt><dd className="text-muted">Each term and match, which documents were signed, and whether the invoice export is complete.</dd>
+          <dt className="font-semibold">Quorent calculates</dt><dd className="text-muted">What was billable, what was invoiced, and the difference. You decide on every finding.</dd>
+        </dl>
       </Panel>
     </main>
   );

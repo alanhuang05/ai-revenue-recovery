@@ -54,6 +54,28 @@ describe("partial invoices, credits and duplicates", () => {
   it("ignores lines excluded as repeats", () => {
     expect(only(withLines(line("1", 5 * K), line("2", 5 * K, { excluded: true }))).differenceMinor).toBe(5 * K);
   });
+  it("does not claim missed billing while part of an invoice line is unexplained", () => {
+    const finding = only(base({
+      obligations: [ob("M1"), ob("M2", 13 * K)], lines: [line("1", 23 * K)], acceptances: [acc("a1"), acc("a2")],
+      links: [link("M1", "acceptance", "a1"), link("M2", "acceptance", "a2"), link("M2", "invoice_line", "1", { allocatedMinor: 13 * K })],
+    }));
+    expect(finding).toMatchObject({ type: "insufficient_evidence", obligationId: "M1", differenceMinor: 10 * K });
+    expect(JSON.stringify(finding.missing.concat(finding.summary, finding.logic))).toContain("is not allocated and may cover this obligation");
+  });
+  it("does not call a fee billable on signature eligible until execution is confirmed", () => {
+    const finding = only(base({ obligations: [ob("M1", 10 * K, { trigger: "execution" })], versions: [{ ...original, executionStatus: "unknown" }], links: [] }));
+    expect(finding).toMatchObject({ type: "insufficient_evidence", eligibility: "not_established" });
+    expect(finding.logic.join()).not.toContain("is confirmed as executed");
+    expect(finding.missing.filter((m) => m.includes("was executed"))).toHaveLength(1);
+  });
+  it("warns when an executed amendment has no recorded terms", () => {
+    const quiet = reconcile(base({ versions: [original] }));
+    const silent = reconcile(base({ versions: [original, change] }));
+    expect(silent.findings[0]?.type).toBe("missing_milestone_invoice");
+    expect(silent.findings[0]?.alternatives.join()).toContain("CO-1 is marked as executed but has no recorded terms");
+    expect(silent.limitations.join()).toContain("1 executed amendment has no recorded terms");
+    expect(quiet.limitations.join()).not.toContain("no recorded terms");
+  });
   it("reports overbilling as a position, not a finding", () => {
     const result = reconcile(withLines(line("1", 11 * K)));
     expect(result.findings).toEqual([]);

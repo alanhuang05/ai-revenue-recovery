@@ -44,7 +44,13 @@ export type Position = {
   obligationId: string; ref: string; description: string; isAmendment: boolean;
   expectedMinor: number | null; invoicedMinor: number; remainingMinor: number | null; state: PositionState; note: string;
 };
-export type Citation = { role: string; sourceType: "obligation" | "delivery" | "acceptance" | "invoice_line"; sourceId: string };
+export type Citation = {
+  role: string; sourceType: "obligation" | "delivery" | "acceptance" | "invoice_line"; sourceId: string;
+  /** Whether a person confirmed the link to this obligation. */
+  linkConfirmed?: boolean;
+  /** For an invoice line, the part allocated to this obligation. */
+  minor?: number;
+};
 export type FindingDraft = {
   /** One per underlying discrepancy. Prevents the same money being reported under two types. */
   key: string;
@@ -175,13 +181,16 @@ export function isCountable(line: RLine, currency: string): boolean {
   return !line.excluded && line.currency === currency && line.invoiceStatus !== "draft" && line.invoiceStatus !== "void";
 }
 
-type Allocation = { byObligation: Map<string, { line: RLine; minor: number }[]>; ambiguous: Map<string, string[]>; allocatedLineIds: Set<string> };
+type Allocation = { byObligation: Map<string, { line: RLine; minor: number }[]>; ambiguous: Map<string, string[]>;
+  /** What each allocated line still has left to explain. Zero when the whole line is allocated. */
+  remainder: Map<string, number>;
+};
 
 function allocateLines(input: ReconcileInput, plan: AmendmentPlan): Allocation {
   const effectiveIds = new Set(plan.effective.map((o) => o.id));
   const byObligation: Allocation["byObligation"] = new Map();
   const ambiguous: Allocation["ambiguous"] = new Map();
-  const allocatedLineIds = new Set<string>();
+  const remainder: Allocation["remainder"] = new Map();
   const links = Map.groupBy(input.links.filter((l) => l.kind === "invoice_line" && l.status !== "rejected"), (l) => l.targetId);
   for (const line of input.lines) {
     if (!isCountable(line, input.currency)) continue;
@@ -203,12 +212,12 @@ function allocateLines(input: ReconcileInput, plan: AmendmentPlan): Allocation {
       }
       continue;
     }
-    allocatedLineIds.add(line.id);
+    remainder.set(line.id, [...shares.values()].includes(null) ? 0 : line.amountMinor - total);
     for (const [id, minor] of shares) {
       byObligation.set(id, [...(byObligation.get(id) ?? []), { line, minor: minor ?? line.amountMinor }]);
     }
   }
-  return { byObligation, ambiguous, allocatedLineIds };
+  return { byObligation, ambiguous, remainder };
 }
 
 /* ---------- Billing conditions ---------- */
@@ -229,8 +238,8 @@ function checkCondition(input: ReconcileInput, obligation: RObligation, sourceId
   const deliveries = input.deliveries.filter((d) => linkedTo("delivery").some((l) => l.targetId === d.id));
   const acceptances = input.acceptances.filter((a) => linkedTo("acceptance").some((l) => l.targetId === a.id));
   const citations: Citation[] = [
-    ...deliveries.map((d): Citation => ({ role: "Delivery evidence", sourceType: "delivery", sourceId: d.id })),
-    ...acceptances.map((a): Citation => ({ role: "Acceptance evidence", sourceType: "acceptance", sourceId: a.id })),
+    ...deliveries.map((d): Citation => ({ role: "Delivery evidence", sourceType: "delivery", sourceId: d.id, linkConfirmed: linkConfirmed("delivery", d.id) })),
+    ...acceptances.map((a): Citation => ({ role: "Acceptance evidence", sourceType: "acceptance", sourceId: a.id, linkConfirmed: linkConfirmed("acceptance", a.id) })),
   ];
   const result = (state: Condition["state"], reason: string, extra: Partial<Condition> = {}): Condition =>
     ({ state, reason, date: null, missing: [], confirmed: false, citations, ...extra });
@@ -244,6 +253,8 @@ function checkCondition(input: ReconcileInput, obligation: RObligation, sourceId
         ? result("satisfied", `The billing date ${formatDate(obligation.dueDate)} has passed.`, { date: obligation.dueDate, confirmed: true })
         : result("not_yet", `The billing date ${formatDate(obligation.dueDate)} is after the assessment period.`);
     case "execution":
+      // The missing confirmation is listed once, with the other blockers.
+      if (version.executionStatus !== "executed") return result("unclear", `This amount is billable on signature, and no one has confirmed that ${version.label} was executed.`);
       if (version.effectiveDate && version.effectiveDate > periodEnd) return result("not_yet", "The agreement takes effect after the assessment period.");
       return result("satisfied", `${version.label} is confirmed as executed.`, { date: version.effectiveDate, confirmed: true });
     case "unknown":
@@ -330,7 +341,9 @@ export function reconcile(input: ReconcileInput): ReconcileResult {
   const allocation = allocateLines(input, plan);
   const countable = input.lines.filter((l) => isCountable(l, currency));
   const invoiceLinks = input.links.filter((l) => l.kind === "invoice_line");
-  const openLines = countable.filter((line) => !line.unrelated && !allocation.allocatedLineIds.has(line.id));
+  const unexplained = (line: RLine) => allocation.remainder.get(line.id) ?? line.amountMinor;
+  const openLines = countable.filter((line) => !line.unrelated && (!allocation.remainder.has(line.id) || unexplained(line) !== 0));
+  const silent = input.versions.filter((v) => v.isAmendment && v.executionStatus === "executed" && !input.obligations.some((o) => o.versionId === v.id && o.reviewStatus !== "rejected"));
   const positions: Position[] = [];
   const findings: FindingDraft[] = [];
 
@@ -376,8 +389,12 @@ export function reconcile(input: ReconcileInput): ReconcileResult {
       blockers.push(...coverageProblems(input, condition.date));
       const candidates = openLines.filter((line) =>
         !invoiceLinks.some((l) => l.targetId === line.id && l.status === "rejected" && sourceIds.has(l.obligationId)) &&
-        (line.amountMinor === remaining || line.amountMinor === expected || [...sourceIds].some((id) => mentions(line.description, byId.get(id)!.ref))));
-      for (const line of candidates) blockers.push(`An unmatched line on invoice ${line.invoiceNumber} for ${money(line.amountMinor)} may cover this obligation.`);
+        (unexplained(line) === remaining || unexplained(line) === expected || [...sourceIds].some((id) => mentions(line.description, byId.get(id)!.ref))));
+      for (const line of candidates) {
+        blockers.push(allocation.remainder.has(line.id)
+          ? `${money(unexplained(line))} of a line on invoice ${line.invoiceNumber} is not allocated and may cover this obligation.`
+          : `An unmatched line on invoice ${line.invoiceNumber} for ${money(line.amountMinor)} may cover this obligation.`);
+      }
     }
 
     const citations: Citation[] = [
@@ -385,7 +402,8 @@ export function reconcile(input: ReconcileInput): ReconcileResult {
       ...deltas.map((d): Citation => ({ role: "Amendment terms", sourceType: "obligation", sourceId: d.id })),
       ...superseded.map((s): Citation => ({ role: "Superseded terms", sourceType: "obligation", sourceId: s.id })),
       ...condition.citations,
-      ...allocated.map((a): Citation => ({ role: "Invoice line", sourceType: "invoice_line", sourceId: a.line.id })),
+      ...allocated.map((a): Citation => ({ role: "Invoice line", sourceType: "invoice_line", sourceId: a.line.id, minor: a.minor,
+        linkConfirmed: invoiceLinks.some((l) => l.targetId === a.line.id && l.status === "confirmed" && plan.carrier(l.obligationId) === obligation.id) })),
     ];
     const logic = [
       ...(deltas.length
@@ -436,7 +454,8 @@ export function reconcile(input: ReconcileInput): ReconcileResult {
     if (condition.date && input.coverage.end && daysBetween(condition.date, input.coverage.end) < 30) {
       alternatives.push("The billing condition was met less than 30 days before the export ends, so the invoice may simply not have been raised yet.");
     }
-    if (openLines.length) alternatives.push(`${openLines.length} invoice ${openLines.length === 1 ? "line is" : "lines are"} not matched to any obligation.`);
+    if (openLines.length) alternatives.push(`${openLines.length} invoice ${openLines.length === 1 ? "line is" : "lines are"} not fully matched to an obligation.`);
+    for (const v of silent) alternatives.push(`${v.label} is marked as executed but has no recorded terms, so it may change this amount.`);
 
     const linksConfirmed = allocated.every((a) => invoiceLinks.some((l) => l.targetId === a.line.id && l.status === "confirmed"));
     logic.push(`Difference: ${money(expected)} − ${money(invoiced)} = ${money(remaining)}.`);
@@ -531,10 +550,10 @@ export function reconcile(input: ReconcileInput): ReconcileResult {
     notYetInvoiceableMinor: remainingIn("not_yet_invoiceable"),
     overbilledMinor: -remainingIn("overbilled"),
   };
-  return { positions, findings, summary, limitations: describeLimits(input, plan, openLines.length) };
+  return { positions, findings, summary, limitations: describeLimits(input, plan, openLines.length, silent.length) };
 }
 
-function describeLimits(input: ReconcileInput, plan: AmendmentPlan, openLineCount: number): string[] {
+function describeLimits(input: ReconcileInput, plan: AmendmentPlan, openLineCount: number, silentCount: number): string[] {
   const { coverage, currency } = input;
   const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const limits: string[] = [];
@@ -545,7 +564,8 @@ function describeLimits(input: ReconcileInput, plan: AmendmentPlan, openLineCoun
   const unconfirmed = plan.effective.filter((o) => o.reviewStatus !== "confirmed").length;
   if (unconfirmed) limits.push(`${count(unconfirmed, "obligation has", "obligations have")} terms that a reviewer has not confirmed.`);
   if (plan.held.size) limits.push(`${count(plan.held.size, "amendment obligation is", "amendment obligations are")} excluded because approval, terms or precedence is not established.`);
-  if (openLineCount) limits.push(`${count(openLineCount, "invoice line is", "invoice lines are")} not matched to any obligation.`);
+  if (openLineCount) limits.push(`${count(openLineCount, "invoice line is", "invoice lines are")} not fully matched to an obligation.`);
+  if (silentCount) limits.push(`${count(silentCount, "executed amendment has", "executed amendments have")} no recorded terms, so any change to the fees is not included.`);
   const foreign = input.lines.filter((l) => l.currency !== currency).length;
   if (foreign) limits.push(`${count(foreign, "invoice line", "invoice lines")} in another currency ${foreign === 1 ? "was" : "were"} excluded. No currency conversion is performed.`);
   limits.push("The assessment compares contractual amounts with invoices. It does not establish whether invoices were paid.");

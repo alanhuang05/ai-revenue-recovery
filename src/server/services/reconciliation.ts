@@ -1,8 +1,12 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { and, eq, gte, sql } from "drizzle-orm";
+import { basisChanges, type BasisItem, type FindingBasis } from "@/lib/basis";
 import { BRAND } from "@/lib/brand";
 import { formatMoney } from "@/lib/money";
-import { reconcile, type Citation, type ReconcileInput } from "@/lib/reconcile";
+import { normalizeText } from "@/lib/quotes";
+import { reconcile, type Citation, type FindingDraft, type ReconcileInput } from "@/lib/reconcile";
+import { isMonetary } from "@/lib/review";
 import { getDb } from "@/server/db/client";
 import { analysisRuns, findingCitations, findingReviews, findings } from "@/server/db/schema";
 import { UserError } from "@/server/errors";
@@ -10,7 +14,8 @@ import { listObligations, listVersions } from "./contracts";
 import { getSections } from "./documents";
 import { listAcceptance, listDelivery, listLinks } from "./evidence";
 import { listImports, listInvoices } from "./invoices";
-import { audit, requireProject } from "./shared";
+import { latestReconciliation } from "./projects";
+import { audit, requireProject, type Tx } from "./shared";
 
 /** Loads one project's records into the shape the pure engine expects. */
 export function loadReconcileInput(projectId: string): ReconcileInput {
@@ -45,8 +50,12 @@ export function loadReconcileInput(projectId: string): ReconcileInput {
 }
 
 export function runReconciliation(projectId: string) {
-  const db = getDb();
-  const project = requireProject(projectId);
+  // Records are read inside the same transaction as the results are written, so a run always describes one version of them.
+  return getDb().transaction((tx) => reconcileWithin(tx, projectId), { behavior: "immediate" });
+}
+
+function reconcileWithin(tx: Tx, projectId: string) {
+  const project = requireProject(projectId, tx);
   const input = loadReconcileInput(projectId);
   if (!input.obligations.some((o) => o.reviewStatus !== "rejected")) throw new UserError("Add at least one contract obligation before running the reconciliation.");
   const result = reconcile(input);
@@ -56,58 +65,125 @@ export function runReconciliation(projectId: string) {
   if (originalTotal !== project.contractValueMinor) {
     limitations.unshift(`Original obligations add up to ${formatMoney(originalTotal, project.currency)}, but the project states a contract value of ${formatMoney(project.contractValueMinor, project.currency)}. Some terms may be missing.`);
   }
-  const resolveCitation = citationResolver(projectId);
+  const records = loadRecords(projectId);
+  const resolveCitation = citationResolver(projectId, records);
+  const lastRun = latestReconciliation(projectId);
 
-  return db.transaction((tx) => {
-    const now = new Date().toISOString();
-    const run = tx.insert(analysisRuns).values({
-      projectId, kind: "reconciliation", status: "succeeded", inputsVersion: project.inputsVersion, finishedAt: now,
-      details: {
-        positions: result.positions, summary: result.summary, limitations,
-        coverage: { status: project.coverageStatus, start: project.coverageStart, end: project.coverageEnd, note: project.coverageNote },
-      },
-    }).returning().get();
-    const existing = new Map(tx.select().from(findings).where(eq(findings.projectId, projectId)).all().map((f) => [f.key, f]));
-    const systemReview = (findingId: string, action: string, from: typeof findings.$inferSelect["reviewStatus"], to: typeof from, note: string) =>
-      tx.insert(findingReviews).values({ projectId, findingId, action, fromStatus: from, toStatus: to, note, reviewer: BRAND.name }).run();
+  const now = new Date().toISOString();
+  const run = tx.insert(analysisRuns).values({
+    projectId, kind: "reconciliation", status: "succeeded", inputsVersion: project.inputsVersion, finishedAt: now,
+    details: {
+      positions: result.positions, summary: result.summary, limitations,
+      coverage: { status: project.coverageStatus, start: project.coverageStart, end: project.coverageEnd, note: project.coverageNote },
+    },
+  }).returning().get();
+  const existing = new Map(tx.select().from(findings).where(eq(findings.projectId, projectId)).all().map((f) => [f.key, f]));
+  const systemReview = (findingId: string, action: string, from: typeof findings.$inferSelect["reviewStatus"], to: typeof from, note: string) =>
+    tx.insert(findingReviews).values({ projectId, findingId, action, fromStatus: from, toStatus: to, note, reviewer: BRAND.name }).run();
 
-    for (const { citations, ...draft } of result.findings) {
-      const previous = existing.get(draft.key);
-      existing.delete(draft.key);
-      let findingId: string;
-      if (previous) {
-        findingId = previous.id;
-        const changed = previous.type !== draft.type || previous.differenceMinor !== draft.differenceMinor;
-        const reopen = changed && previous.reviewStatus !== "needs_review";
-        tx.update(findings).set({ ...draft, runId: run.id, isCurrent: true, updatedAt: now, ...(reopen ? { reviewStatus: "needs_review" as const } : {}) }).where(eq(findings.id, findingId)).run();
-        if (reopen) {
-          const amount = (minor: number | null) => (minor === null ? "no amount" : formatMoney(minor, project.currency));
-          systemReview(findingId, "reopened", previous.reviewStatus, "needs_review", `Reopened because the result changed from ${amount(previous.differenceMinor)} to ${amount(draft.differenceMinor)}.`);
-        }
-        tx.delete(findingCitations).where(eq(findingCitations.findingId, findingId)).run();
-      } else {
-        findingId = tx.insert(findings).values({ ...draft, projectId, runId: run.id }).returning().get().id;
+  for (const found of result.findings) {
+    const { citations, ...rest } = found;
+    const draft = { ...rest, basis: findingBasis(found, input, records) };
+    const previous = existing.get(draft.key);
+    existing.delete(draft.key);
+    let findingId: string;
+    if (previous) {
+      findingId = previous.id;
+      const reasons = previous.reviewStatus === "needs_review" ? [] : reasonsToReopen(tx, previous, draft.basis, { currency: project.currency, inputsVersion: project.inputsVersion, lastRunId: lastRun?.id });
+      const reopen = reasons.length > 0;
+      tx.update(findings).set({ ...draft, runId: run.id, isCurrent: true, updatedAt: now, ...(reopen ? { reviewStatus: "needs_review" as const } : {}) }).where(eq(findings.id, findingId)).run();
+      if (reopen) {
+        systemReview(findingId, "reopened", previous.reviewStatus, "needs_review", `Reopened automatically. ${reasons.join(" ")}`);
+        audit(tx, projectId, "Finding reopened", { subjectId: findingId, actor: BRAND.name });
       }
-      for (const [ordinal, citation] of citations.entries()) {
-        tx.insert(findingCitations).values({ projectId, findingId, ordinal, role: citation.role, ...resolveCitation(citation) }).run();
-      }
+      tx.delete(findingCitations).where(eq(findingCitations.findingId, findingId)).run();
+    } else {
+      findingId = tx.insert(findings).values({ ...draft, projectId, runId: run.id }).returning().get().id;
     }
-    // A resolved finding stays resolved once its invoice appears. Anything else no longer detected is retired.
-    for (const gone of existing.values()) {
-      if (!gone.isCurrent || gone.reviewStatus === "resolved") continue;
-      tx.update(findings).set({ isCurrent: false, updatedAt: now }).where(and(eq(findings.projectId, projectId), eq(findings.id, gone.id))).run();
-      systemReview(gone.id, "no longer detected", gone.reviewStatus, gone.reviewStatus, "The latest reconciliation does not detect this discrepancy. It no longer counts towards totals.");
+    for (const [ordinal, citation] of citations.entries()) {
+      tx.insert(findingCitations).values({ projectId, findingId, ordinal, role: citation.role, ...resolveCitation(citation) }).run();
     }
-    audit(tx, projectId, "Reconciliation run", { subjectId: run.id, detail: `${result.findings.length} findings` });
-    return run;
-  });
+  }
+  // A resolved finding stays resolved once its invoice appears. Anything else no longer detected is retired.
+  for (const gone of existing.values()) {
+    if (!gone.isCurrent || gone.reviewStatus === "resolved") continue;
+    tx.update(findings).set({ isCurrent: false, updatedAt: now }).where(and(eq(findings.projectId, projectId), eq(findings.id, gone.id))).run();
+    systemReview(gone.id, "no longer detected", gone.reviewStatus, gone.reviewStatus, "The latest reconciliation does not detect this discrepancy. It no longer counts towards totals.");
+  }
+  audit(tx, projectId, "Reconciliation run", { subjectId: run.id, detail: `${result.findings.length} findings` });
+  return run;
 }
 
-function citationResolver(projectId: string) {
-  const obligations = new Map(listObligations(projectId).map((o) => [o.id, o]));
-  const deliveries = new Map(listDelivery(projectId).map((d) => [d.id, d]));
-  const acceptances = new Map(listAcceptance(projectId).map((a) => [a.id, a]));
-  const lines = new Map(listInvoices(projectId).flatMap((i) => i.lines.map((l) => [l.id, { ...l, number: i.number }] as const)));
+function loadRecords(projectId: string) {
+  return {
+    versions: new Map(listVersions(projectId).map((v) => [v.id, v])),
+    obligations: new Map(listObligations(projectId).map((o) => [o.id, o])),
+    deliveries: new Map(listDelivery(projectId).map((d) => [d.id, d])),
+    acceptances: new Map(listAcceptance(projectId).map((a) => [a.id, a])),
+    lines: new Map(listInvoices(projectId).flatMap((i) => i.lines.map((l) => [l.id, { ...l, number: i.number, date: i.invoiceDate }] as const))),
+  };
+}
+type Records = ReturnType<typeof loadRecords>;
+
+const digest = (...parts: (string | number | null)[]) =>
+  createHash("sha256").update(JSON.stringify(parts.map((p) => (typeof p === "string" ? normalizeText(p) : p)))).digest("hex");
+
+/**
+ * Everything of substance behind a finding. Titles, references, descriptions of obligations, clause numbers, notes and
+ * record ids are labels: changing them does not reopen a decision. Uploading the same evidence again does not either.
+ */
+function findingBasis(draft: FindingDraft, input: ReconcileInput, { versions, obligations, deliveries, acceptances, lines }: Records): FindingBasis {
+  const items = draft.citations.map(({ sourceType, sourceId, minor, linkConfirmed }): BasisItem => {
+    const link = linkConfirmed ?? false;
+    if (sourceType === "obligation") {
+      const o = obligations.get(sourceId)!;
+      const version = versions.get(o.versionId)!;
+      return {
+        kind: "terms", checks: { quote: o.quoteVerified, record: o.reviewStatus === "confirmed", link },
+        content: digest(o.trigger, o.condition, o.amountMinor, o.currency, o.dueDate, o.quote, version.executionStatus,
+          // The effective date only matters when signing is what makes the amount billable.
+          o.trigger === "execution" ? version.effectiveDate : null, o.amendment?.changeType ?? null),
+      };
+    }
+    if (sourceType === "invoice_line") {
+      const l = lines.get(sourceId)!;
+      return { kind: "invoice_line", checks: { quote: true, record: true, link }, content: digest(l.number, l.date, l.description, minor ?? l.amountMinor) };
+    }
+    if (sourceType === "delivery") {
+      const d = deliveries.get(sourceId)!;
+      return { kind: "delivery", checks: { quote: d.quoteVerified, record: d.reviewStatus === "confirmed", link }, content: digest(d.status, d.scope, d.date, d.quote) };
+    }
+    const a = acceptances.get(sourceId)!;
+    return { kind: "acceptance", checks: { quote: a.quoteVerified, record: a.reviewStatus === "confirmed", link }, content: digest(a.decision, a.date, a.acceptedBy, a.quote) };
+  });
+  const { start, end } = input.coverage;
+  return {
+    type: draft.type, expectedMinor: draft.expectedMinor, invoicedMinor: draft.invoicedMinor, differenceMinor: draft.differenceMinor, eligibility: draft.eligibility, items,
+    missing: draft.type === "insufficient_evidence" ? draft.missing : [],
+    coverage: isMonetary(draft.type) && start && end ? { start, end } : null,
+  };
+}
+
+function reasonsToReopen(tx: Tx, previous: typeof findings.$inferSelect, next: FindingBasis, context: { currency: string; inputsVersion: number; lastRunId?: string }): string[] {
+  const reasons = previous.basis ? basisChanges(previous.basis, next, context.currency)
+    : previous.type !== next.type || previous.differenceMinor !== next.differenceMinor ? ["The result changed."]
+      : basisUnknown(tx, previous, context.inputsVersion) ? ["Records have changed since the decision, and its original basis was not recorded."] : [];
+  // A resolved or retired finding that disappeared and came back describes a new situation.
+  if (previous.runId !== context.lastRunId) reasons.push("It was not detected by the previous reconciliation and has been found again.");
+  return reasons;
+}
+
+/** For decisions made before bases were stored: true unless every run since the decision used the records as they are now. */
+function basisUnknown(tx: Tx, finding: typeof findings.$inferSelect, inputsVersion: number): boolean {
+  const decision = tx.select({ at: sql<string | null>`max(${findingReviews.createdAt})` }).from(findingReviews).where(and(eq(findingReviews.projectId, finding.projectId), eq(findingReviews.findingId, finding.id))).get();
+  const runs = (since: string) => tx.select({ version: analysisRuns.inputsVersion, at: analysisRuns.createdAt }).from(analysisRuns)
+    .where(and(eq(analysisRuns.projectId, finding.projectId), eq(analysisRuns.kind, "reconciliation"), gte(analysisRuns.createdAt, since))).all();
+  const all = runs("").sort((a, b) => a.at.localeCompare(b.at));
+  const reviewed = decision?.at ? all.filter((r) => r.at <= decision.at!).at(-1) : undefined;
+  return !reviewed || all.some((r) => r.at >= reviewed.at && r.version !== inputsVersion);
+}
+
+function citationResolver(projectId: string, { obligations, deliveries, acceptances, lines }: Records) {
   const sectionLabels = new Map<string, string>();
   const sectionLabel = (documentId: string | null, sectionId: string | null) => {
     if (!documentId || !sectionId) return null;

@@ -2,13 +2,28 @@
 
 How to run a retrospective revenue assessment for a software consulting firm.
 
+Quorent suits software consultancies, development agencies and professional services firms that run fixed-fee projects.
+
+## Get permission first
+
+Do not upload anything until the customer has agreed in writing to:
+
+- which documents you will review, and who will see the results
+- where they are kept: on one named, encrypted computer
+- whether they may be sent to a model provider, which one, and how long it keeps them
+- when you will delete everything
+
+Check that the documents may be shared at all. Contracts often restrict it, and emails can contain personal data.
+
+Tell the customer about these limits before they agree. Quorent has no sign-in, does not encrypt files itself, records the reviewer's name from a setting, and has had no independent security review. It holds no security certification.
+
 ## Before you start
 
-- Agree in writing what you will review, who sees the results, and when you will delete the data.
-- If you plan to use automatic extraction, complete the [live extraction test](LIVE_EXTRACTION_TEST.md) with synthetic documents first.
-- Get explicit permission before sending documents to a model provider. If you do not have it, leave the provider unconfigured and enter records by hand.
 - Choose one finished or mature fixed-fee project with milestones and at least one change order. Avoid time and materials work.
-- Use an encrypted machine that only you can access.
+- Use an encrypted computer that only you can access. Keep Quorent on its local address.
+- Without permission for a model provider, leave the provider unconfigured and enter records by hand.
+- With permission, complete the [live extraction test](LIVE_EXTRACTION_TEST.md) on synthetic documents first. Until then, treat automatic extraction as unproven.
+- Copy the [results template](PILOT_RESULTS_TEMPLATE.md) and start timing.
 
 ## Ask for
 
@@ -29,7 +44,10 @@ Ask finance one question and write down the answer: *does this export contain ev
 6. **Review evidence.** Confirm that each acceptance names the right milestone and is unconditional.
 7. **Match invoice lines.** Match or mark as unrelated every line. An unmatched line is the most common cause of a false finding.
 8. **Attest coverage** using the answer from finance.
-9. **Run the reconciliation**, then work through insufficient evidence first. Resolving it often changes the other findings.
+9. **Run the reconciliation.** The overview lists anything still open. Then work through insufficient evidence first. Resolving it often changes the other findings.
+10. **Run it again after every change.** Findings cannot be decided, and reports cannot be exported, while they are out of date. If a finding you already decided reopens, read the reason in its history.
+
+If an extracted amendment is wrong, correct it. Rejecting it removes a signed change from the calculation, which can create a false finding.
 
 ## Review with the customer
 
@@ -39,12 +57,13 @@ Ask finance one question and write down the answer: *does this export contain ev
 - Present scope exposure as a process observation, not as money owed.
 - The customer decides whether to invoice. Quorent does not contact anyone or create invoices.
 
-## Record for each pilot
+## Record the results
 
-- Hours spent, by step.
-- Findings confirmed and dismissed, and why.
-- Extraction errors: missed obligations, wrong amounts, wrong links.
-- Amounts later invoiced.
+Fill in the [results template](PILOT_RESULTS_TEMPLATE.md) during the work, not afterwards.
+
+Keep three amounts apart: **confirmed missed billing**, **later invoiced** and **cash received**. A confirmed finding is an agreed discrepancy. It is not recovered money, and the pilot must not be described that way. Ask finance for the other two, usually 60 to 90 days later.
+
+Never combine figures from the demo or the synthetic evaluation with pilot results.
 
 The share of findings confirmed and the time spent are the main evidence for whether the product works.
 

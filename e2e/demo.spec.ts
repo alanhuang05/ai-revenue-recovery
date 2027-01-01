@@ -76,11 +76,14 @@ test("complete demo workflow", async ({ page }, info) => {
   await expect(m3).toContainText("$37,000.00");
   await shot("8-report");
   const csv = await page.request.get(page.url().replace("/projects/", "/api/projects/").replace(/report$/, "report.csv"));
-  expect(csv.headers()["content-disposition"]).toContain("quorent-findings.csv");
+  expect(csv.headers()["content-disposition"]).toContain("quorent-demo-findings.csv");
   expect(await csv.text()).toContain("M4: accepted milestone not invoiced,Confirmed,yes,USD,15000.00,0.00,15000.00");
 
   await page.goto("/dashboard");
-  await expect(figure(page, "Billing discrepancies", "Confirmed")).toHaveText("$15,000.00");
+  // The demo keeps its own section and never adds to the business totals.
+  await expect(page.getByRole("region", { name: "Demonstration" })).toContainText("$15,000.00");
+  await expect(page.getByRole("region", { name: /^Billing discrepancies/ })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Assessments" })).not.toContainText("Acme");
   await shot("9-dashboard");
   expect(problems).toEqual([]);
 });
@@ -205,6 +208,86 @@ test("real project without a model provider", async ({ page }) => {
   await page.getByRole("dialog").getByRole("button", { name: "Delete project" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByText("Tracking API")).toHaveCount(0);
+});
+
+test("real totals leave out the demo and go out of date with their records", async ({ page }, info) => {
+  const shot = async (name: string) => { await noSidewaysScroll(page); await page.screenshot({ path: `test-results/shots/${info.project.name}-${name}.png`, fullPage: true }); };
+  const open = async (path: string) => { await page.goto(`${project}${path}`); };
+  await page.goto("/projects/new");
+  for (const [label, value] of [["Customer name", "Delta Foods"], ["Project name", "Stock app"], ["Original contract value", "10000"], ["Period start", "2026-01-01"], ["Period end", "2026-06-30"]] as const) await page.getByLabel(label).fill(value);
+  await page.getByRole("button", { name: "Create assessment" }).click();
+  await page.waitForURL(/\/projects\/[^/]+\/documents$/);
+  await expect(page.getByRole("region", { name: "What an assessment needs" })).toContainText("Every invoice and credit note, including drafts and voids.");
+  const project = new URL(page.url()).pathname.match(/^\/projects\/[^/]+/)![0];
+  await page.locator('input[type="file"]').setInputFiles([
+    { name: "sow.txt", mimeType: "text/plain", buffer: Buffer.from("M1, Stock app. Fee: $10,000.00, payable when this agreement is signed.") },
+    { name: "invoices.csv", mimeType: "text/csv", buffer: Buffer.from("invoice_number,invoice_date,line_description,amount,currency,status\nA-1,2026-03-31,Deposit for the stock app,4000,USD,Paid\n") },
+  ]);
+  await page.getByLabel("Category for sow.txt").selectOption("contract");
+  await page.getByRole("button", { name: "Upload 2 files" }).click();
+  await page.getByRole("link", { name: "Map columns and import" }).click();
+  await page.getByRole("button", { name: "Import invoices" }).click();
+  await expect(page.getByText("1 rows: 1 imported")).toBeVisible();
+  await open("/obligations");
+  await page.getByText("Add an obligation").click();
+  await page.getByLabel("Reference").fill("M1");
+  await page.getByLabel("Description").fill("Stock app");
+  await page.getByLabel("Becomes billable on").selectOption("execution");
+  await page.getByRole("textbox", { name: "Amount" }).fill("10000");
+  await page.getByLabel("Exact quotation").fill("Fee: $10,000.00, payable when this agreement is signed.");
+  await page.getByRole("button", { name: "Save and confirm" }).click();
+  await expect(page.getByRole("article", { name: "Obligation M1" })).toBeVisible();
+
+  await open("");
+  await expect(page.getByText("Before you reconcile")).toBeVisible();
+  await shot("10-readiness");
+  await page.getByRole("button", { name: "Run reconciliation" }).click();
+  await expect(page).toHaveURL(/\/findings$/);
+  await page.goto("/dashboard");
+  await expect(page.getByRole("region", { name: "Billing discrepancies" })).toContainText("From 1 up-to-date assessment");
+  await expect(page.getByRole("region", { name: "Billing discrepancies" })).not.toContainText("23,000");
+
+  // Change a record while a finding is open in this tab.
+  await open("/findings");
+  await page.getByRole("region", { name: "Insufficient evidence" }).getByRole("link").first().click();
+  await page.getByRole("radio", { name: /^Defer/ }).check();
+  await page.getByLabel(/^Note/).fill("Waiting for the signed copy.");
+  const other = await page.context().newPage();
+  await other.goto(`${project}/obligations`);
+  await other.getByText("Correct M1").click();
+  await other.getByRole("article", { name: "Obligation M1" }).getByRole("textbox", { name: "Amount" }).fill("9000");
+  await other.getByRole("article", { name: "Obligation M1" }).getByLabel("Exact quotation").fill("");
+  await other.getByRole("article", { name: "Obligation M1" }).getByRole("button", { name: /Save/ }).click();
+  await expect(other.getByText("The findings are out of date")).toBeVisible();
+  await other.close();
+  await page.getByRole("button", { name: "Record decision" }).click();
+  // The server refuses it, and the page shows why.
+  await expect(page.getByText("The findings are out of date")).toBeVisible();
+  await expect(page.getByText("Decisions are closed until the reconciliation has been run again.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Review history" })).toContainText("No decisions yet.");
+
+  for (const path of ["", "/documents", "/obligations", "/evidence", "/invoices", "/findings", "/report"]) {
+    await open(path);
+    await expect(page.getByText(path === "/report" ? "Out of date. Do not share or rely on these amounts." : "The findings are out of date").first(), path || "overview").toBeVisible();
+    await noSidewaysScroll(page);
+  }
+  await expect(page.getByRole("button", { name: /Print/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /CSV/ })).toHaveCount(0);
+  await shot("11-stale-report");
+  expect((await page.request.get(`/api${project}/report.csv`)).status()).toBe(409);
+  await page.goto("/dashboard");
+  await expect(page.getByText("1 assessment is left out of the totals")).toBeVisible();
+  await expect(page.getByRole("region", { name: /^Billing discrepancies/ })).toHaveCount(0);
+  await shot("12-stale-dashboard");
+  await page.getByRole("button", { name: "Run reconciliation again for Stock app" }).click();
+  await expect(page).toHaveURL(/\/findings$/);
+  await expect(page.getByText("The findings are out of date")).toHaveCount(0);
+  await page.goto("/dashboard");
+  await expect(page.getByRole("region", { name: "Billing discrepancies" })).toBeVisible();
+  await open("");
+  await page.getByRole("button", { name: "Delete project" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete project" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
 });
 
 test("live extraction asks for authorisation and leaves results for review", async ({ browser }, info) => {

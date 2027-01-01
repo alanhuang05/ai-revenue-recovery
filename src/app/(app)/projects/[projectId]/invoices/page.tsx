@@ -11,6 +11,7 @@ import { listDocuments } from "@/server/services/documents";
 import { listLinks } from "@/server/services/evidence";
 import { listImports, listInvoices } from "@/server/services/invoices";
 import { getProject } from "@/server/services/projects";
+import { StaleNotice } from "@/components/stale";
 import { orNotFound } from "../load";
 
 export const metadata: Metadata = { title: "Invoices" };
@@ -29,10 +30,12 @@ export default async function Invoices({ params }: { params: Promise<{ projectId
   return (
     <>
       <PageHeader title="Invoices" description="Invoiced amounts only. Quorent does not track whether an invoice was paid." />
+      <StaleNotice projectId={projectId} />
       {waiting.map((d) => <Notice key={d.id} tone="caution" title={`${d.filename} has not been imported`}><Link className="link" href={`/projects/${projectId}/invoices/import/${d.id}`}>Map columns and import</Link></Notice>)}
 
       <Panel title="Export coverage" description="A missing invoice only matters if the export is complete. Without your attestation, gaps are reported as insufficient evidence."
         actions={<Tag tone={project.coverageStatus === "complete" ? "accent" : "caution"} icon={project.coverageStatus === "complete" ? "check" : undefined}>{COVERAGE_LABEL[project.coverageStatus]}</Tag>}>
+        {project.coverageStatus === "unknown" && <p className="text-sm">Ask finance whether the export holds every invoice and credit for this customer, then record the answer here.</p>}
         {project.coverageStart && <p className="text-sm">{formatDate(project.coverageStart)} to {formatDate(project.coverageEnd)}</p>}
         {project.coverageNote && <p className="text-sm text-muted">{project.coverageNote}</p>}
         <div className="mt-2"><Disclosure summary="Set coverage">
@@ -68,7 +71,7 @@ export default async function Invoices({ params }: { params: Promise<{ projectId
 
       <Panel title="Invoice lines" description="Each line should be matched to the obligation it bills, or marked as unrelated." flush
         actions={invoices.length ? <ActionForm action={suggestMatches} hidden={{ projectId }} submit="Suggest matches by reference" pendingLabel="Checking…" size="sm" tone="secondary" /> : undefined}>
-        {invoices.length === 0 ? <Empty icon="invoices" title="No invoice lines" /> : (
+        {invoices.length === 0 ? <Empty icon="invoices" title="No invoice lines">Lines appear here once an export has been imported.</Empty> : (
           <div className="overflow-x-auto">
             <table className="table min-w-[860px]">
               <thead><tr><th>Invoice</th><th className="w-[38%]">Description</th><th>Status</th><th>Obligation</th><th className="right">Amount</th></tr></thead>

@@ -8,6 +8,7 @@ import { CHANGE_LABEL, EXECUTION_LABEL, TRIGGER_LABEL } from "@/lib/labels";
 import { SUPPORTED_CURRENCIES, toDecimalString } from "@/lib/money";
 import { listObligations, listVersions, type ObligationRow } from "@/server/services/contracts";
 import { getProject } from "@/server/services/projects";
+import { StaleNotice } from "@/components/stale";
 import { orNotFound } from "../load";
 
 export const metadata: Metadata = { title: "Obligations" };
@@ -52,6 +53,7 @@ export default async function Obligations({ params }: { params: Promise<{ projec
   return (
     <>
       <PageHeader title="Contract obligations" description="Check each amount and condition against the source, then confirm whether each document was executed. Only confirmed terms from executed documents can produce a missed-billing finding." />
+      <StaleNotice projectId={projectId} />
       {versions.length === 0 && <Panel><Empty title="No contract documents yet"><Link className="link" href={`/projects/${projectId}/documents`}>Upload a contract or amendment</Link> to begin.</Empty></Panel>}
       {all.length > 3 && (
         <Panel title="At a glance" description="Choose a reference to go to its terms and source." flush>

@@ -1,0 +1,11 @@
+OSPREY STUDIO
+Delivery log: Halden Museum
+Synthetic evaluation document. All parties and amounts are fictional.
+
+2026-03-27  W1 delivered. Collections database live with 18,400 records.
+
+2026-06-19  W2 delivered. Visitor app published in both app stores, without the audio guide, as agreed in V2.
+
+2026-08-07  W3A delivered. Six interactive gallery tables installed and tested.
+
+2026-09-04  V3 delivered. Schools Portal opened to the first twelve schools.

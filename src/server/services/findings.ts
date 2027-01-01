@@ -1,10 +1,12 @@
 import "server-only";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { transition, type ReviewAction } from "@/lib/review";
 import { getConfig } from "@/server/config";
 import { getDb } from "@/server/db/client";
 import { documents, findingCitations, findingReviews, findings } from "@/server/db/schema";
 import { NotFoundError, UserError } from "@/server/errors";
+import { reconciliationState } from "./projects";
 import { audit } from "./shared";
 
 export type FindingRow = typeof findings.$inferSelect;
@@ -26,13 +28,21 @@ export function getFinding(projectId: string, findingId: string) {
   return {
     finding,
     citations: listCitations(projectId).filter((c) => c.findingId === findingId),
-    reviews: db.select().from(findingReviews).where(and(eq(findingReviews.projectId, projectId), eq(findingReviews.findingId, findingId))).orderBy(desc(findingReviews.createdAt)).all(),
+    reviews: db.select().from(findingReviews).where(and(eq(findingReviews.projectId, projectId), eq(findingReviews.findingId, findingId))).orderBy(desc(findingReviews.createdAt), desc(sql`rowid`)).all(),
   };
 }
 
-export function reviewFinding(projectId: string, findingId: string, action: ReviewAction, note: string): FindingRow {
+/** Identifies exactly what a reviewer was looking at, so a decision cannot land on a finding that has since changed. */
+export function reviewToken(finding: FindingRow): string {
+  return createHash("sha256").update(JSON.stringify([finding.basis, finding.reviewStatus, finding.isCurrent])).digest("hex").slice(0, 32);
+}
+
+/** Records a person's decision. Refused while the results are out of date, whatever the page showed. */
+export function reviewFinding(projectId: string, findingId: string, action: ReviewAction, note: string, seen?: string): FindingRow {
   const { finding } = getFinding(projectId, findingId);
+  if (reconciliationState(projectId).stale) throw new UserError("These results are out of date. Run the reconciliation again before deciding on this finding.");
   if (!finding.isCurrent) throw new UserError("The latest reconciliation no longer detects this finding, so it cannot be reviewed.");
+  if (seen !== undefined && seen !== reviewToken(finding)) throw new UserError("This finding changed after you opened it. Reload the page and check it again.");
   let next;
   try {
     next = transition(finding.reviewStatus, action, finding.type);

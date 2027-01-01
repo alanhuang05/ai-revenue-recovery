@@ -25,7 +25,7 @@ function MainLinks({ pathname, projects, currentId }: { pathname: string; projec
       {others.length > 0 && (
         <nav aria-label="Projects" className="mt-5 border-t border-line pt-4">
           <p className="mb-1.5 px-2.5 text-[13px] text-muted">{currentId ? "Other projects" : "Projects"}</p>
-          {others.map((p) => <Link key={p.id} href={`/projects/${p.id}`} className={item(false)}><span className="truncate">{p.name}</span></Link>)}
+          {others.map((p) => <Link key={p.id} href={`/projects/${p.id}`} className={item(false)}><span className="truncate">{p.name}</span>{p.isDemo && <span className="ml-auto text-[13px] font-normal text-muted">Demo</span>}</Link>)}
         </nav>
       )}
     </>

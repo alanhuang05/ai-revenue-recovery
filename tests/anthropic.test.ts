@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { contractSchema, evidenceSchema, linksSchema } from "@/server/extraction/schemas";
-import { getProviderStatus } from "@/server/llm";
+import { createLiveProvider, getProviderStatus } from "@/server/llm";
 import { AnthropicProvider } from "@/server/llm/anthropic";
 
 /** Runs the real SDK against a local stand-in for the API. No network calls are made. */
@@ -41,6 +41,7 @@ describe("Anthropic provider", () => {
   });
   it.each([["refusal", /declined/], ["max_tokens", /cut off/], ["schema_enforcement_failed", /complete response/]])("explains a %s stop", async (reason, message) => {
     await expect(providerWith(() => stream('{"links":[]}', reason)).generate(request)).rejects.toThrow(message);
+    await expect(providerWith(() => stream('{"links":[{"obl', reason)).generate(request)).rejects.toThrow(message);
   });
   it("marks malformed JSON as retryable", async () => {
     await expect(providerWith(() => stream('{"links":')).generate(request)).rejects.toMatchObject({ retryable: true });
@@ -49,7 +50,61 @@ describe("Anthropic provider", () => {
     const respond = () => new Response(JSON.stringify({ type: "error", error: { type: "x", message: "secret detail" } }), { status, headers: { "content-type": "application/json" } });
     await expect(providerWith(respond).generate(request)).rejects.toThrow(message);
   });
+  it.each([[400, /structured outputs/], [403, /API key|access|permission/i], [529, /overloaded/]])("explains HTTP %i without repeating the provider's message", async (status, message) => {
+    const respond = () => new Response(JSON.stringify({ type: "error", error: { type: "x", message: "secret detail" } }), { status, headers: { "content-type": "application/json" } });
+    const error = await providerWith(respond).generate(request).catch((e: Error) => e);
+    expect(String(error)).toMatch(message);
+    expect(String(error)).not.toContain("secret detail");
+  });
+  it("gives up on a response that starts and then stalls", async () => {
+    const stalled = () => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode("event: ping\ndata: {\"type\":\"ping\"}\n\n")); } }), { headers: { "content-type": "text/event-stream" } });
+    const client = new Anthropic({ apiKey: "test", maxRetries: 0, fetch: async (_url, init) => {
+      const response = stalled();
+      const reader = response.body!.getReader();
+      return new Response(new ReadableStream({
+        async pull(c) { const { value } = await reader.read(); if (value) c.enqueue(value); },
+        start(c) { init?.signal?.addEventListener("abort", () => c.error(new DOMException("Aborted", "AbortError"))); },
+      }), { headers: response.headers });
+    } });
+    const provider = new AnthropicProvider({ apiKey: "test", model: "m", client, timeoutMs: 1000 });
+    await expect(provider.generate(request)).rejects.toThrow(/did not finish within 1 seconds/);
+  });
+  it("reports tokens even when the answer is refused", async () => {
+    const used: object[] = [];
+    const client = new Anthropic({ apiKey: "test", maxRetries: 0, fetch: async () => stream("", "refusal") });
+    await expect(new AnthropicProvider({ apiKey: "test", model: "m", client, onUsage: (u) => used.push(u) }).generate(request)).rejects.toThrow(/declined/);
+    expect(used).toEqual([{ inputTokens: 1, outputTokens: 1 }]);
+  });
+  it("checks access without sending content", async () => {
+    const calls: string[] = [];
+    const client = new Anthropic({ apiKey: "test", maxRetries: 0, fetch: async (url, init) => {
+      calls.push(`${init?.method} ${new URL(String(url)).pathname} ${init?.body ?? ""}`.trim());
+      return Response.json({ id: "m", type: "model", display_name: "M", created_at: "2026-01-01T00:00:00Z" });
+    } });
+    await new AnthropicProvider({ apiKey: "test", model: "some-model", client }).checkAccess();
+    expect(calls.map((c) => c.toUpperCase())).toEqual(["GET /V1/MODELS/SOME-MODEL"]);
+  });
+});
+
+describe("provider configuration", () => {
+  const set = (values: Record<string, string>) => Object.assign(process.env, { LLM_PROVIDER: "anthropic", ANTHROPIC_API_KEY: "sk-secret", ANTHROPIC_MODEL: "some-model", ...values });
+  afterEach(() => { for (const key of ["LLM_PROVIDER", "ANTHROPIC_API_KEY", "ANTHROPIC_MODEL", "ANTHROPIC_EFFORT", "ANTHROPIC_TIMEOUT_SECONDS"]) delete process.env[key]; });
+
   it("is unavailable until fully configured", () => {
     expect(getProviderStatus()).toEqual({ available: false, reason: "No model provider is configured." });
+    expect(createLiveProvider()).toBeNull();
+    set({ ANTHROPIC_API_KEY: " ", ANTHROPIC_TIMEOUT_SECONDS: "30" });
+    expect(getProviderStatus()).toMatchObject({ available: false });
+    set({});
+    expect(getProviderStatus()).toEqual({ available: true, name: "Anthropic", model: "some-model" });
   });
+  it.each([["LLM_PROVIDER", "openai", /not supported/], ["ANTHROPIC_EFFORT", "extreme", /ANTHROPIC_EFFORT must be/], ["ANTHROPIC_TIMEOUT_SECONDS", "5", /from 10 to 3600/], ["ANTHROPIC_MODEL", "", /ANTHROPIC_MODEL is not set/]])(
+    "explains a wrong %s and never falls back", (key, value, reason) => {
+      set({ [key]: value });
+      const status = getProviderStatus();
+      expect(status.available).toBe(false);
+      expect(JSON.stringify(status)).toMatch(reason);
+      expect(JSON.stringify(status)).not.toContain("sk-secret");
+      expect(createLiveProvider()).toBeNull();
+    });
 });

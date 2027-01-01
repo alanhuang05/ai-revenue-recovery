@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PrintButton } from "@/components/form";
+import { reconcileProject } from "@/app/actions";
+import { ActionForm, PrintButton } from "@/components/form";
 import { buttonClass } from "@/components/styles";
 import { Logo } from "@/components/brand/logo";
 import { Icon } from "@/components/icons";
-import { Empty, Figure, Money, Notice, PageHeader, Panel, PositionTable, ReviewTag, Statement } from "@/components/ui";
+import { Empty, Figure, Money, PageHeader, Panel, PositionTable, ReviewTag, Statement } from "@/components/ui";
 import { formatDate, formatTimestamp } from "@/lib/dates";
 import { withCurrentName } from "@/lib/brand";
 import { CATEGORY_LABEL, COVERAGE_LABEL, FINDING_LABEL } from "@/lib/labels";
@@ -13,7 +14,7 @@ import type { CoverageStatus } from "@/lib/types";
 import { listVersions } from "@/server/services/contracts";
 import { listDocuments } from "@/server/services/documents";
 import { listCitations, listFindings } from "@/server/services/findings";
-import { getProject, latestReconciliation } from "@/server/services/projects";
+import { getProject, reconciliationState } from "@/server/services/projects";
 import { orNotFound } from "../load";
 
 export const metadata: Metadata = { title: "Report" };
@@ -25,7 +26,7 @@ function Head({ children }: { children: React.ReactNode }) {
 export default async function Report({ params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await params;
   const project = orNotFound(() => getProject(projectId));
-  const run = latestReconciliation(projectId);
+  const { run, stale } = reconciliationState(projectId, project);
   if (!run?.details.summary) return <><PageHeader title="Report" /><Panel><Empty icon="report" title="Nothing to report yet"><Link className="link" href={`/projects/${projectId}`}>Run the reconciliation</Link> to produce a report.</Empty></Panel></>;
   const findings = listFindings(projectId).filter((f) => f.isCurrent && f.reviewStatus !== "dismissed");
   const dismissed = listFindings(projectId).filter((f) => f.isCurrent && f.reviewStatus === "dismissed");
@@ -42,7 +43,7 @@ export default async function Report({ params }: { params: Promise<{ projectId: 
       {isMonetary(f.type) && <p className="mt-1"><Money minor={f.expectedMinor} currency={currency} /> expected, <Money minor={f.invoicedMinor} currency={currency} /> invoiced, <strong><Money minor={f.differenceMinor} currency={currency} /> difference</strong></p>}
       {f.type === "insufficient_evidence" && <ul className="mt-1 list-disc pl-5">{f.missing.map((m) => <li key={m}>{m}</li>)}</ul>}
       <ul className="mt-2 space-y-1.5 text-sm">
-        {(citations.get(f.id) ?? []).map((c) => <li key={c.id} className="border-l-2 border-brand/40 pl-3"><span className="text-muted">{c.role}, {[c.filename, c.location].filter(Boolean).join(", ")}{c.quoteVerified ? "" : " (quotation not found in source)"}:</span> “{c.quote ?? "No quotation recorded"}”</li>)}
+        {(citations.get(f.id) ?? []).map((c) => <li key={c.id} className="border-l-2 border-brand/40 pl-3"><span className="text-muted">{c.role}, {[c.filename, c.location].filter(Boolean).join(", ")}{c.quote ? `${c.quoteVerified ? "" : " (quotation not found in source)"}:` : ", no quotation recorded"}</span>{c.quote && ` “${c.quote}”`}</li>)}
       </ul>
     </article>
   );
@@ -50,18 +51,25 @@ export default async function Report({ params }: { params: Promise<{ projectId: 
 
   return (
     <>
-      <div className="no-print"><PageHeader title="Report" description="Use your browser's print window to save a PDF."
-        actions={<><a className={buttonClass("secondary")} href={`/api/projects/${projectId}/report.csv`} download><Icon name="download" className="size-4" />Export CSV</a><PrintButton /></>} /></div>
-      {run.inputsVersion !== project.inputsVersion && <Notice tone="caution" title="This report is out of date">Records have changed since the last reconciliation. Run it again before sharing this report.</Notice>}
+      <div className="no-print"><PageHeader title="Report" description={stale ? "Run the reconciliation again to print or export this report." : "Use your browser's print window to save a PDF."}
+        actions={stale ? <ActionForm action={reconcileProject} hidden={{ projectId, returnTo: "report" }} submit="Run reconciliation again" pendingLabel="Reconciling…" /> : <><a className={buttonClass("secondary")} href={`/api/projects/${projectId}/report.csv`} download><Icon name="download" className="size-4" />Export CSV</a><PrintButton /></>} /></div>
+      {/* Repeats on every printed page, because the browser's own print command cannot be switched off. */}
+      {stale && <p aria-hidden="true" className="stale-stamp">Out of date. Do not use.</p>}
       <article className="print-plain rounded-panel border border-line bg-white px-5 py-8 sm:px-12 sm:py-12">
         <header>
           <div className="mb-9 flex flex-wrap print:mb-6 items-center justify-between gap-3 border-b border-line pb-5"><Logo className="h-6" />{project.isDemo && <p className="text-sm text-muted">Synthetic demonstration data</p>}</div>
+          {stale && (
+            <div role="note" aria-label="Report status" className="mb-7 rounded-control border-2 border-caution bg-caution-tint px-5 py-4">
+              <p className="text-lg font-semibold text-caution">Out of date. Do not share or rely on these amounts.</p>
+              <p className="mt-1 text-sm">The project&apos;s records have changed since this reconciliation on {formatTimestamp(run.createdAt)}.</p>
+            </div>
+          )}
           <h2 className="text-3xl font-semibold tracking-[-0.03em]">Revenue assurance assessment</h2>
           <p className="mt-2 text-lg text-muted">{project.customerName}: {project.name}</p>
           <dl className="mt-5 grid gap-x-6 text-sm sm:grid-cols-[auto_1fr] sm:gap-y-1 [&>dd]:mb-2 sm:[&>dd]:mb-0">
             <dt className="text-muted">Assessment period</dt><dd>{formatDate(project.periodStart)} to {formatDate(project.periodEnd)}</dd>
             <dt className="text-muted">Invoice coverage</dt><dd>{COVERAGE_LABEL[(details.coverage?.status ?? "unknown") as CoverageStatus]}{details.coverage?.start && `, ${formatDate(details.coverage.start)} to ${formatDate(details.coverage.end)}`}. {details.coverage?.note}</dd>
-            <dt className="text-muted">Reconciled</dt><dd>{formatTimestamp(run.createdAt)}</dd>
+            <dt className="text-muted">Reconciled</dt><dd>{formatTimestamp(run.createdAt, true)}{stale && ", before the latest changes"}</dd>
           </dl>
         </header>
 

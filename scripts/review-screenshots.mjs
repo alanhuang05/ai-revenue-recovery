@@ -21,19 +21,49 @@ if (await load.count()) {
   await setup.locator('input[type="file"]').setInputFiles("demo/acme/08-invoice-export.csv");
   await setup.getByRole("button", { name: "Upload 1 file" }).click();
   await setup.getByRole("link", { name: "Map columns and import" }).waitFor();
+  // A small real-style project whose records change after it was reconciled.
+  await setup.goto("/projects/new");
+  for (const [label, value] of [["Customer name", "Example customer (synthetic)"], ["Project name", "Out-of-date example"], ["Original contract value", "10000"], ["Period start", "2026-01-01"], ["Period end", "2026-06-30"]]) await setup.getByLabel(label).fill(value);
+  await setup.getByRole("button", { name: "Create assessment" }).click();
+  await setup.waitForURL(/projects\/[0-9a-f-]+\/documents$/);
+  await setup.locator('input[type="file"]').setInputFiles({ name: "agreement.txt", mimeType: "text/plain", buffer: Buffer.from("M1, Stock app. Fee: $10,000.00, payable when this agreement is signed.") });
+  await setup.getByLabel("Category for agreement.txt").selectOption("contract");
+  await setup.getByRole("button", { name: "Upload 1 file" }).click();
+  await setup.getByRole("link", { name: "agreement.txt" }).waitFor();
+  const project = setup.url().replace(/\/documents$/, "");
+  await setup.goto(`${project}/obligations`);
+  await setup.getByText("Add an obligation").click();
+  await setup.getByLabel("Reference").fill("M1");
+  await setup.getByLabel("Description").fill("Stock app");
+  await setup.getByRole("textbox", { name: "Amount" }).fill("10000");
+  await setup.getByLabel("Becomes billable on").selectOption("execution");
+  await setup.getByRole("button", { name: "Save and confirm" }).click();
+  await setup.getByRole("article", { name: "Obligation M1" }).waitFor();
+  await setup.goto(project);
+  await setup.getByRole("button", { name: "Run reconciliation" }).click();
+  await setup.waitForURL(/findings$/);
+  await setup.goto(`${project}/documents`);
+  await setup.locator('input[type="file"]').setInputFiles({ name: "minutes.txt", mimeType: "text/plain", buffer: Buffer.from("Minutes of the monthly meeting.") });
+  await setup.getByLabel("Category for minutes.txt").selectOption("other");
+  await setup.getByRole("button", { name: "Upload 1 file" }).click();
+  await setup.getByRole("link", { name: "minutes.txt" }).waitFor();
 }
 await setup.goto("/dashboard");
 const href = (name) => setup.getByRole("table").getByRole("link", { name }).getAttribute("href");
+const stale = await href("Out-of-date example");
 const demo = await href("Acme Customer Portal Redevelopment");
 const other = await href("Import example");
 await setup.goto(`${other}/documents`);
 const importing = await setup.getByRole("link", { name: "Map columns and import" }).getAttribute("href");
 await setup.goto(`${demo}/findings`);
 const finding = await setup.getByRole("link", { name: /^M4/ }).getAttribute("href");
+await setup.goto(`${stale}/findings`);
+const staleFinding = await setup.getByRole("link", { name: /^M1/ }).getAttribute("href");
 await setup.close();
 
 const pages = [["02-dashboard", "/dashboard"], ["03-overview", demo], ["04-documents", `${demo}/documents`], ["05-obligations", `${demo}/obligations`], ["06-evidence", `${demo}/evidence`], ["07a-invoices", `${demo}/invoices`],
-  ["07b-invoice-import", importing], ["08-findings", `${demo}/findings`], ["09-finding-detail", finding], ["10-report", `${demo}/report`], ["11-new-assessment", "/projects/new"], ["12-upload-empty-project", `${other}/documents`]];
+  ["07b-invoice-import", importing], ["08-findings", `${demo}/findings`], ["09-finding-detail", finding], ["10-report", `${demo}/report`], ["11-new-assessment", "/projects/new"], ["12-upload-empty-project", `${other}/documents`],
+  ["13-readiness", other], ["14-stale-findings", `${stale}/findings`], ["15-stale-finding-detail", staleFinding], ["16-stale-report", `${stale}/report`]];
 const problems = [];
 await Promise.all(Object.entries(sizes).map(async ([size, viewport]) => {
   const dir = `${out}/${size}`;
@@ -84,7 +114,8 @@ await Promise.all(Object.entries(sizes).map(async ([size, viewport]) => {
     await check(name);
     await page.screenshot({ path: `${dir}/${name}.png`, fullPage: true });
   }
-  if (size === "desktop" && (!only || "report".includes(only))) { await page.goto(`${demo}/report`, { waitUntil: "networkidle" }); await page.pdf({ path: `${out}/report.pdf`, format: "Letter", preferCSSPageSize: true }); }
+  if (size === "desktop" && (!only || "report".includes(only))) { await page.goto(`${demo}/report`, { waitUntil: "networkidle" }); await page.pdf({ path: `${out}/report.pdf`, format: "Letter", preferCSSPageSize: true });
+    await page.goto(`${stale}/report`, { waitUntil: "networkidle" }); await page.pdf({ path: `${out}/report-out-of-date.pdf`, format: "Letter", preferCSSPageSize: true }); }
   await page.close();
 }));
 await browser.close();

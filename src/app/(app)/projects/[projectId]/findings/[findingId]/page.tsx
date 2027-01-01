@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import { decideFinding } from "@/app/actions";
 import { ActionForm } from "@/components/form";
 import { Icon, type IconName } from "@/components/icons";
+import { StaleNotice } from "@/components/stale";
 import { BackLink, Field, FindingTag, Money, Notice, Panel, Quote, ReviewTag } from "@/components/ui";
 import { withCurrentName } from "@/lib/brand";
 import { formatTimestamp } from "@/lib/dates";
 import { REVIEW_LABEL } from "@/lib/labels";
 import { availableActions, isMonetary, type ReviewAction } from "@/lib/review";
-import { getFinding } from "@/server/services/findings";
-import { getProject } from "@/server/services/projects";
+import { getFinding, reviewToken } from "@/server/services/findings";
+import { getProject, reconciliationState } from "@/server/services/projects";
 import { orNotFound } from "../../load";
 
 export const metadata: Metadata = { title: "Finding" };
@@ -38,7 +39,9 @@ export default async function FindingPage({ params }: { params: Promise<{ projec
   const { finding, citations, reviews } = orNotFound(() => getFinding(projectId, findingId));
   const { currency } = getProject(projectId);
   const monetary = isMonetary(finding.type);
-  const actions = finding.isCurrent ? availableActions(finding.reviewStatus, finding.type) : [];
+  const { stale } = reconciliationState(projectId);
+  const reopened = reviews[0]?.action === "reopened" ? reviews[0] : undefined;
+  const actions = finding.isCurrent && !stale ? availableActions(finding.reviewStatus, finding.type) : [];
   const terms = citations.filter((c) => !/^(Delivery|Acceptance) evidence$|^Invoice line$/.test(c.role));
   const evidence = citations.filter((c) => /^(Delivery|Acceptance) evidence$/.test(c.role));
   const invoiced = citations.filter((c) => c.role === "Invoice line");
@@ -57,6 +60,8 @@ export default async function FindingPage({ params }: { params: Promise<{ projec
         <h1 className="page-title max-w-3xl">{finding.title}</h1>
         <p className="mt-2 max-w-3xl text-muted">{finding.summary}</p>
       </div>
+      <StaleNotice projectId={projectId} returnTo={findingId} />
+      {reopened && !stale && <Notice tone="caution" title={`This finding was ${REVIEW_LABEL[reopened.fromStatus].toLowerCase()} and needs another look`}>{withCurrentName(reopened.note ?? "")}</Notice>}
       {!finding.isCurrent && <Notice tone="caution" title="No longer detected">The latest reconciliation does not find this discrepancy. It is kept for the record and is not counted.</Notice>}
 
       <section aria-label="Calculation" className="rounded-panel border border-line bg-white px-4 py-5 sm:px-6 sm:py-6">
@@ -102,9 +107,10 @@ export default async function FindingPage({ params }: { params: Promise<{ projec
         </div>
         <div className="space-y-6 lg:sticky lg:top-6">
           <Panel title="Recommended next step"><p>{finding.recommendedAction}</p></Panel>
+          {finding.isCurrent && stale && <Panel title="Your decision"><p className="text-sm">Decisions are closed until the reconciliation has been run again.</p></Panel>}
           {actions.length > 0 && (
             <Panel title="Your decision" description="Only a person can confirm an amount.">
-              <ActionForm key={finding.reviewStatus} action={decideFinding} hidden={{ projectId, findingId }} submit="Record decision">
+              <ActionForm key={reviewToken(finding)} action={decideFinding} hidden={{ projectId, findingId, seen: reviewToken(finding) }} submit="Record decision">
                 <fieldset className="space-y-2"><legend className="sr-only">Decision</legend>
                   {actions.map((a) => <label key={a} className="flex items-start gap-3 rounded-control border border-line px-3.5 py-2.5 transition-colors duration-150 hover:bg-hover has-checked:border-brand has-checked:bg-hover"><input type="radio" name="decision" value={a} required className="mt-1" /><span><span className="font-medium">{ACTION[a][0]}</span> <span className="block text-sm text-muted">{ACTION[a][1]}</span></span></label>)}
                 </fieldset>

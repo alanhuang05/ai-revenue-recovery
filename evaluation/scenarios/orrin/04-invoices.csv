@@ -1,0 +1,4 @@
+invoice_number,invoice_date,type,line_description,amount,currency,status
+OL-301,2026-03-03,Invoice,"Item A: Mobilisation","8,000.00",GBP,Paid
+OL-302,2026-05-18,Invoice,"Item B: Warehouse Process Review","22,000.00",GBP,Paid
+OL-303,2026-09-07,Invoice,"Travel to the Leeds depot, recharged at cost",950.00,GBP,Sent

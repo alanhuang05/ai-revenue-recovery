@@ -3,6 +3,7 @@ export const BRAND = {
   tagline: "AI-powered revenue intelligence.",
   headline: "Find the revenue you’ve already earned.",
   description: "Quorent connects contracts, delivered work, and invoices to uncover missed billing—with evidence you can verify.",
+  audience: "Built for software consultancies, development agencies and professional services firms that run fixed-fee projects.",
 } as const;
 
 const FORMER_NAME = /RevenueLens/g;

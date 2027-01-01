@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { isIsoDate } from "@/lib/dates";
 import { isSupportedCurrency, parseMoney } from "@/lib/money";
@@ -50,10 +50,10 @@ export function listProjects(): ProjectListItem[] {
   }).from(findings).all(), (f) => f.projectId);
   const docs = new Map(db.select({ id: documents.projectId, n: count() }).from(documents).groupBy(documents.projectId).all().map((r) => [r.id, r.n]));
   return all.map((project) => {
-    const run = latestReconciliation(project.id);
+    const { run, stale } = reconciliationState(project.id, project);
     return {
       ...project, totals: totalFindings(allFindings.get(project.id) ?? []), documentCount: docs.get(project.id) ?? 0,
-      lastRunAt: run?.createdAt ?? null, stale: !!run && run.inputsVersion !== project.inputsVersion,
+      lastRunAt: run?.createdAt ?? null, stale,
     };
   });
 }
@@ -66,7 +66,13 @@ export function listProjectNames() {
 export function latestReconciliation(projectId: string) {
   return getDb().select().from(analysisRuns)
     .where(and(eq(analysisRuns.projectId, projectId), eq(analysisRuns.kind, "reconciliation"), eq(analysisRuns.status, "succeeded")))
-    .orderBy(desc(analysisRuns.createdAt)).limit(1).get();
+    .orderBy(desc(analysisRuns.createdAt), desc(sql`rowid`)).limit(1).get();
+}
+
+/** The single check for whether findings still describe the project's records. Every page, export and decision uses it. */
+export function reconciliationState(projectId: string, project: Project = requireProject(projectId)) {
+  const run = latestReconciliation(projectId);
+  return { run, stale: !!run && run.inputsVersion !== project.inputsVersion };
 }
 
 export const coverageInput = z.object({

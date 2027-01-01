@@ -39,6 +39,7 @@ export default function Landing() {
             <p className="text-[15px] font-medium text-brand">AI revenue assurance</p>
             <h1 className="display mt-5 text-[2.75rem] sm:text-[3.75rem] xl:text-[4.5rem]">{BRAND.headline}</h1>
             <p className="mt-6 max-w-lg text-lg leading-relaxed text-muted">{BRAND.description}</p>
+            <p className="mt-4 max-w-lg font-medium">{BRAND.audience}</p>
             <div className="mt-9 flex flex-wrap gap-3">
               {demo("lg")}
               <a href="#how-it-works" className={buttonClass("secondary", "lg")}>See how it works</a>

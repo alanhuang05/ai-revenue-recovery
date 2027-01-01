@@ -56,4 +56,26 @@ contracted = invoiced against obligations + potentially missed + needs evidence 
 
 ## Running again
 
-Each finding is tied to one obligation or one scope record, so a re-run updates it. If its type or amount changed after review, it reopens. If it is no longer detected, it is kept as history and not counted. A resolved finding stays resolved once its invoice appears.
+Every change to a reconciliation input raises the project's version number. Results from an earlier version are out of date: they cannot be decided, exported or counted in dashboard totals, and a printed report is marked on every page. The services enforce this, not only the screens.
+
+Each finding is tied to one obligation or one scope record, so a re-run updates it. If it is no longer detected, it is kept as history and not counted. A resolved finding stays resolved once its invoice appears.
+
+Each run also stores what the finding rests on. A reviewed finding goes back to needs review when any of this changes, even if the amount is the same:
+
+| Reopens the finding | Does not reopen it |
+| --- | --- |
+| Type, amount, or state of the billing condition | The same records, run again |
+| Contract terms: amount, trigger, condition, due date, quotation, execution status | References, descriptions, clause numbers, titles and notes |
+| Delivery or acceptance evidence added, removed or changed | The same evidence uploaded again |
+| Invoice lines or their allocation | Unrelated documents and invoices |
+| A confirmed record, link or quotation that no longer is | A record or link that gains confirmation |
+| A shorter attested coverage period | A longer one |
+| The finding disappeared and came back | |
+
+The earlier decision stays in the history, followed by an entry that gives the reason. Decisions made before this was stored reopen if any record has changed since.
+
+## Gaps that stop a claim
+
+- If only part of an invoice line is allocated, the rest may cover another obligation. An amount that matches it becomes insufficient evidence.
+- A fee that is billable on signature is not eligible until a person confirms execution.
+- An executed amendment with no recorded terms is reported as a limitation, and beside every missed amount.

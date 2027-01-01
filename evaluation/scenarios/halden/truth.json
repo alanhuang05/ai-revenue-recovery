@@ -1,0 +1,53 @@
+{
+  "title": "Amendments, part invoices and credits",
+  "purpose": "One variation replaces a work package, one reduces a fee and one adds work. Packages are invoiced in parts and two credit notes apply.",
+  "project": { "customerName": "Halden Museum", "name": "Digital galleries", "currency": "EUR", "contractValue": "80000.00", "periodStart": "2026-01-12", "periodEnd": "2026-10-31" },
+  "documents": [
+    { "file": "01-contract.txt", "category": "contract", "execution": "executed", "effectiveDate": "2026-01-12" },
+    { "file": "02-variation-1.txt", "category": "amendment", "execution": "executed", "effectiveDate": "2026-03-16" },
+    { "file": "03-variation-2.txt", "category": "amendment", "execution": "executed", "effectiveDate": "2026-04-20" },
+    { "file": "04-variation-3.txt", "category": "amendment", "execution": "executed", "effectiveDate": "2026-06-01" },
+    { "file": "05-delivery-log.txt", "category": "delivery" },
+    { "file": "06-correspondence.txt", "category": "acceptance" },
+    { "file": "07-invoices.csv", "category": "invoice_export" }
+  ],
+  "coverage": { "status": "complete", "start": "2026-01-12", "end": "2026-10-31" },
+  "obligations": [
+    { "ref": "W1", "document": "01-contract.txt", "trigger": "acceptance", "amount": "30000.00", "quote": "W1, Collections Database. €30,000.00. Billable on the Client's written acceptance of the database." },
+    { "ref": "W2", "document": "01-contract.txt", "trigger": "acceptance", "amount": "35000.00", "quote": "W2, Visitor App. €35,000.00. Billable on the Client's written acceptance of the app." },
+    { "ref": "W3", "document": "01-contract.txt", "trigger": "acceptance", "amount": "15000.00", "quote": "W3, Gallery Kiosks. €15,000.00. Billable on the Client's written acceptance of the kiosks." },
+    { "ref": "W3A", "document": "02-variation-1.txt", "trigger": "acceptance", "amount": "21000.00", "changeType": "replaces", "target": "W3", "quote": "W3A, Interactive Gallery Tables. €21,000.00. Billable on the Client's written acceptance of the tables." },
+    { "ref": "V2", "document": "03-variation-2.txt", "trigger": "acceptance", "amount": "-5000.00", "changeType": "modifies", "target": "W2", "quote": "The fee for W2 is reduced by €5,000.00, from €35,000.00 to €30,000.00." },
+    { "ref": "V3", "document": "04-variation-3.txt", "trigger": "acceptance", "amount": "9000.00", "changeType": "adds", "quote": "The additional fee is €9,000.00, billable on the Client's written acceptance of the Schools Portal." }
+  ],
+  "delivery": [
+    { "id": "W1 delivered", "document": "05-delivery-log.txt", "status": "completed", "scope": "in_scope", "date": "2026-03-27", "quote": "W1 delivered. Collections database live with 18,400 records.", "obligations": ["W1"] },
+    { "id": "W2 delivered", "document": "05-delivery-log.txt", "status": "completed", "scope": "in_scope", "date": "2026-06-19", "quote": "W2 delivered. Visitor app published in both app stores, without the audio guide, as agreed in V2.", "obligations": ["W2"], "mayLink": ["V2"] },
+    { "id": "W3A delivered", "document": "05-delivery-log.txt", "status": "completed", "scope": "in_scope", "date": "2026-08-07", "quote": "W3A delivered. Six interactive gallery tables installed and tested.", "obligations": ["W3A"] },
+    { "id": "V3 delivered", "document": "05-delivery-log.txt", "status": "completed", "scope": "in_scope", "date": "2026-09-04", "quote": "V3 delivered. Schools Portal opened to the first twelve schools.", "obligations": ["V3"] }
+  ],
+  "acceptance": [
+    { "id": "W1 accepted", "document": "06-correspondence.txt", "decision": "accepted", "date": "2026-04-03", "acceptedBy": "Ingrid Solheim", "quote": "Halden Museum accepts W1, the collections database.", "obligations": ["W1"] },
+    { "id": "W2 accepted", "document": "06-correspondence.txt", "decision": "accepted", "date": "2026-06-26", "acceptedBy": "Ingrid Solheim", "quote": "We accept W2, the visitor app, in its reduced scope.", "obligations": ["W2"], "mayLink": ["V2"] },
+    { "id": "W3A accepted", "document": "06-correspondence.txt", "decision": "accepted", "date": "2026-08-14", "acceptedBy": "Ingrid Solheim", "quote": "The interactive gallery tables, W3A, are accepted.", "obligations": ["W3A"] },
+    { "id": "V3 accepted", "document": "06-correspondence.txt", "decision": "accepted", "date": "2026-09-11", "acceptedBy": "Ingrid Solheim", "quote": "We accept the Schools Portal delivered under variation V3.", "obligations": ["V3"] }
+  ],
+  "lines": [
+    { "invoice": "HM-201", "description": "W1: Collections Database, first part", "obligations": ["W1"] },
+    { "invoice": "HM-202", "description": "W1: Collections Database, second part", "obligations": ["W1"] },
+    { "invoice": "HM-203", "description": "W2: Visitor App", "obligations": ["W2"] },
+    { "invoice": "HM-C01", "description": "Credit against HM-203, W2: reduction agreed in V2", "obligations": ["W2"], "mayLink": ["V2"] },
+    { "invoice": "HM-204", "description": "W3A: Interactive Gallery Tables, 50 percent", "obligations": ["W3A"] },
+    { "invoice": "HM-205", "description": "V3: Schools Portal", "obligations": ["V3"] },
+    { "invoice": "HM-C02", "description": "Credit against HM-205, V3: issued in error, to be invoiced again", "obligations": ["V3"] }
+  ],
+  "traps": [],
+  "expected": {
+    "contracted": "90000.00", "missedTotal": "17500.00",
+    "findings": [
+      { "obligation": "W1", "type": "underbilled", "amount": "5000.00" },
+      { "obligation": "W3A", "type": "underbilled", "amount": "10500.00" },
+      { "obligation": "V3", "type": "underbilled", "amount": "2000.00" }
+    ]
+  }
+}

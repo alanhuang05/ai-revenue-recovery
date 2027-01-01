@@ -4,6 +4,7 @@ import {
   ACCEPTANCE_DECISIONS, CHANGE_TYPES, COVERAGE_STATUSES, DELIVERY_STATUSES, DOCUMENT_CATEGORIES, EXECUTION_STATUSES,
   FINDING_TYPES, INVOICE_STATUSES, LINK_STATUSES, RECORD_REVIEW, REVIEW_STATUSES, SCOPE_ASSESSMENTS, TRIGGERS,
 } from "@/lib/types";
+import type { FindingBasis } from "@/lib/basis";
 import type { ColumnMapping, ImportIssue } from "@/lib/invoice-csv";
 import type { Position, ReconcileSummary } from "@/lib/reconcile";
 
@@ -244,6 +245,8 @@ export const findings = sqliteTable("findings", {
   alternatives: text("alternatives", { mode: "json" }).$type<string[]>().notNull(),
   recommendedAction: text("recommended_action").notNull(),
   reviewStatus: text("review_status", { enum: REVIEW_STATUSES }).notNull().default("needs_review"),
+  /** What the finding rested on at the latest run that detected it. Null on findings made before this was recorded. */
+  basis: text("basis", { mode: "json" }).$type<FindingBasis>(),
   /** False when the latest run no longer detects it. Kept for history, excluded from totals. */
   isCurrent: integer("is_current", { mode: "boolean" }).notNull().default(true),
   createdAt: createdAt(),

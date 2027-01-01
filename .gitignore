@@ -23,3 +23,6 @@ coverage/
 
 # screenshots and review packages
 /review/
+
+# evaluation results
+/evaluation/results/

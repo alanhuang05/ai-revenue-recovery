@@ -2,7 +2,7 @@
 
 **Status: not verified.** Extraction has been tested with the real Anthropic SDK against a local stand-in that returns a fixed answer. It has never been run against a live model. Update this line, with the date and model, only after you complete the steps below.
 
-Use only the synthetic files in `demo/acme` for this test. Do not use customer documents until it has passed and you have permission to send them.
+Use only the synthetic files in this repository for this test. Do not use customer documents until it has passed and you have permission to send them.
 
 ## 1. Set up the key
 
@@ -20,19 +20,33 @@ Use only the synthetic files in `demo/acme` for this test. Do not use customer d
 
 Keep the key out of chats, screenshots, commits and any variable whose name starts with `NEXT_PUBLIC_`, because those reach the browser. Quorent reads the key only on the server. It does not log it or show it.
 
-## 2. Confirm the model is available to your key
+## 2. Confirm the key and model
 
-The app does not check a model before you use it. This command lists the models your key can use. It sends no documents.
+```
+npm run eval:check
+```
+
+This sends no documents and uses no tokens. Start with `claude-opus-5-6`. The model must support structured outputs. Check its data retention terms: Claude Opus 5.6 requires 30-day retention.
+
+If the model is not found, this command lists the ones your key can use:
 
 ```
 node --env-file=.env.local -e "fetch('https://api.anthropic.com/v1/models?limit=100',{headers:{'x-api-key':process.env.ANTHROPIC_API_KEY,'anthropic-version':'2023-06-01'}}).then(async r=>console.log(r.status,(await r.json()).data?.map(m=>m.id).join('\n')))"
 ```
 
-Copy an ID from the output into `ANTHROPIC_MODEL`. `claude-opus-5-6` is the suggested starting point if it is listed. The model must support structured outputs. Check its data retention terms: Claude Opus 5.6 requires 30-day retention.
+## 3. Measure it
 
-A status of `401` means the key is wrong or has been revoked.
+```
+npm run eval:live runs=3
+```
 
-## 3. Run it on the synthetic documents
+This sends the documents of five synthetic engagements, three times, and scores the answers. It makes at least 84 requests and can take a long time. Try `npm run eval:live scenario=orrin` first, which makes at least four. The report in `evaluation/results/` gives accuracy, time, tokens and estimated cost. See [extraction evaluation](EVALUATION.md) for what each measure means.
+
+Any false acceptance or followed instruction is a failure. Read the sources before you decide whether any other difference matters.
+
+## 4. Run it in the app
+
+The evaluation does not test the screens. Do this once by hand.
 
 The built-in demo never calls a model, so create a separate project.
 
@@ -44,7 +58,7 @@ The built-in demo never calls a model, so create a separate project.
 
 This makes at least eight requests: one for each of the seven documents and one to suggest matches. Malformed answers are retried once. Check the cost in the Console afterwards.
 
-## 4. Compare the results with the sources
+## 5. Compare the results with the sources
 
 Open each quotation's source link and compare it with the original file, not only with this table.
 
@@ -63,9 +77,7 @@ Record four numbers: obligations missed, amounts wrong, quotations marked **Not 
 
 Then finish as a reviewer. Set execution to executed for everything except CO-4, confirm the correct terms, evidence and links, and attest invoice coverage for the period. Run the reconciliation. It should give **$23,000**. This last step tests your review as well as the extraction, because calculation never depends on the model.
 
-Repeat the run two or three times. One good result does not show that extraction is reliable.
-
-## 5. Check the failures
+## 6. Check the failures
 
 Each should give a clear message on the Documents page and change no confirmed record.
 
@@ -75,6 +87,8 @@ Each should give a clear message on the Documents page and change no confirmed r
 | Empty `ANTHROPIC_MODEL` | Extraction is shown as unavailable, and manual entry still works |
 | A wrong key | "The API key was rejected." |
 | A model ID that does not exist | "The model was not found." |
+| `ANTHROPIC_EFFORT=extreme` or `LLM_PROVIDER=other` | Extraction is unavailable, with the reason. The rest of the app works |
+| `ANTHROPIC_TIMEOUT_SECONDS=10` | "The provider did not finish within 10 seconds." if the answer takes longer |
 | Disconnect the network | "The provider could not be reached." |
 | Stop the app during a run | After a restart, the run is shown as failed |
 
@@ -84,11 +98,13 @@ These can also appear:
 | --- | --- |
 | "The model declined to process this document." | The model refused. The document is not sent to another model |
 | "The provider's rate limit was reached." | Wait, then run it again |
+| "The provider is overloaded." | Wait, then run it again |
+| "The provider rejected the request." | The model may not support structured outputs, the retention setting may not allow it, or the account has no credit |
 | "The response was cut off" | The document is too long. Split it |
 | "did not match the expected structure" | The answer was malformed twice. Nothing from that document was saved |
 
 If some documents fail, the others are kept and the run is shown as finished with errors. Running it again replaces only records that nobody has reviewed.
 
-## 6. Clean up
+## 7. Clean up
 
 Delete the project in the app, then remove the key from `.env.local` and revoke it in the Console. Deleting the project does not delete copies the provider keeps under its retention terms.

@@ -14,10 +14,14 @@
     "test": "node scripts/vitest.mjs run",
     "test:watch": "node scripts/vitest.mjs",
     "test:e2e": "playwright test",
+    "eval": "node --env-file-if-exists=.env.local --conditions=react-server --import tsx evaluation/run.ts mock",
+    "eval:check": "node --env-file-if-exists=.env.local --conditions=react-server --import tsx evaluation/run.ts check",
+    "eval:live": "node --env-file-if-exists=.env.local --conditions=react-server --import tsx evaluation/run.ts live",
+    "eval:manifest": "node --env-file-if-exists=.env.local --conditions=react-server --import tsx evaluation/manifest.ts",
     "db:generate": "drizzle-kit generate",
     "demo:build": "tsx scripts/build-demo-fixtures.ts",
     "brand:build": "tsx scripts/build-brand-assets.ts",
-    "check": "npm run lint && npm run typecheck && npm run test && npm run build && npm run test:e2e"
+    "check": "npm run lint && npm run typecheck && npm run test && npm run eval && npm run build && npm run test:e2e"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

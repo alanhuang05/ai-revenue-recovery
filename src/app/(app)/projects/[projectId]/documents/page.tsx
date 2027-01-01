@@ -5,7 +5,10 @@ import { ActionForm, AutoRefresh } from "@/components/form";
 import { Icon } from "@/components/icons";
 import { Empty, Notice, PageHeader, Panel, Tag } from "@/components/ui";
 import { FileBadge, Uploader } from "@/components/upload";
+import { NeededDocuments } from "@/components/checklist";
+import { buttonClass } from "@/components/styles";
 import { formatTimestamp } from "@/lib/dates";
+import { checksBeforeReconciling } from "@/lib/readiness";
 import { withCurrentName } from "@/lib/brand";
 import { CATEGORY_LABEL } from "@/lib/labels";
 import { getConfig } from "@/server/config";
@@ -14,6 +17,8 @@ import { listDocuments } from "@/server/services/documents";
 import { extractableDocuments, latestExtraction } from "@/server/services/extraction";
 import { listImports } from "@/server/services/invoices";
 import { getProject } from "@/server/services/projects";
+import { readiness } from "@/server/services/readiness";
+import { StaleNotice } from "@/components/stale";
 import { orNotFound } from "../load";
 
 export const metadata: Metadata = { title: "Documents" };
@@ -29,14 +34,19 @@ export default async function Documents({ params }: { params: Promise<{ projectI
   const readable = extractableDocuments(projectId);
   const run = latestExtraction(projectId);
   const running = run?.status === "running";
+  const ready = readiness(projectId);
+  const next = checksBeforeReconciling(ready).find((c) => !c.done && c.path !== "/documents");
+  const missing = [ready.documents.contracts, ready.documents.delivery, ready.documents.acceptance, ready.documents.invoiceExports].some((n) => !n);
   return (
     <>
       <PageHeader title="Documents" description="Start with the signed contract, its amendments, delivery and acceptance records, and a full invoice export." />
+      <StaleNotice projectId={projectId} />
       <AutoRefresh active={running} />
       <Panel title="Add documents"><Uploader projectId={projectId} maxMb={getConfig().maxUploadMb} /></Panel>
+      {missing && <Panel title="What an assessment needs" description="You can start with the contract and add the rest later. Missing records are reported as gaps." flush><NeededDocuments documents={ready.documents} /></Panel>}
 
-      <Panel title="Source documents" flush>
-        {documents.length === 0 ? <Empty title="No documents yet">Start with the signed contract and an invoice export.</Empty> : (
+      <Panel title="Source documents" flush actions={documents.length > 0 && next && !running && <Link className={buttonClass("secondary", "sm")} href={`/projects/${projectId}${next.path}`}>Next: {next.action.charAt(0).toLowerCase() + next.action.slice(1)}<Icon name="arrow" className="size-4" /></Link>}>
+        {documents.length === 0 ? <Empty title="No documents yet">Add the signed contract first. It sets what can be billed.</Empty> : (
           <div className="overflow-x-auto">
             <table className="table md:min-w-[680px]">
               <thead><tr><th>File</th><th className="hidden md:table-cell">Category</th><th>Text</th><th className="hidden md:table-cell">Added</th><th><span className="sr-only">Actions</span></th></tr></thead>
@@ -78,7 +88,7 @@ export default async function Documents({ params }: { params: Promise<{ projectI
         {project.isDemo ? <p>The demo uses prepared results for its own files, so extraction is not available here. Files you add to the demo can be reviewed by hand.</p>
           : !provider.available ? (
             <Notice title="Automatic extraction is unavailable">
-              <p>{provider.reason} See the README to set one up. Without it, you can enter <Link className="link" href={`/projects/${projectId}/obligations`}>obligations</Link> and <Link className="link" href={`/projects/${projectId}/evidence`}>evidence</Link> by hand. Reconciliation works the same way.</p>
+              <p>{provider.reason} The README explains how to set one up. Without it, you can enter <Link className="link" href={`/projects/${projectId}/obligations`}>obligations</Link> and <Link className="link" href={`/projects/${projectId}/evidence`}>evidence</Link> by hand. Reconciliation works the same way.</p>
             </Notice>
           ) : !readable.length ? <p className="text-muted">Upload a readable contract, delivery or acceptance document first.</p> : (
             <ActionForm action={startExtraction} hidden={{ projectId, provider: `${provider.name}/${provider.model}` }} submit="Send and extract" pendingLabel="Starting…" disabled={running}>

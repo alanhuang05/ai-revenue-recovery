@@ -8,7 +8,7 @@ import { closeDb } from "@/server/db/client";
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "quorent-test-"));
 process.env.DATA_DIR = dir;
 process.env.OPERATOR_NAME = "Test operator";
-for (const key of ["LLM_PROVIDER", "ANTHROPIC_API_KEY", "ANTHROPIC_MODEL", "ANTHROPIC_EFFORT"]) delete process.env[key];
+for (const key of ["LLM_PROVIDER", "ANTHROPIC_API_KEY", "ANTHROPIC_MODEL", "ANTHROPIC_EFFORT", "ANTHROPIC_TIMEOUT_SECONDS"]) delete process.env[key];
 
 afterAll(() => {
   closeDb();

@@ -4,12 +4,13 @@ import { reconcileProject } from "@/app/actions";
 import { ActionForm } from "@/components/form";
 import { buttonClass } from "@/components/styles";
 import { Icon } from "@/components/icons";
-import { Empty, Field, Figure, FindingTag, Money, Notice, Options, PageHeader, Panel, ReviewTag } from "@/components/ui";
+import { StaleNotice } from "@/components/stale";
+import { Empty, Field, Figure, FindingTag, Money, Notice, Options, PageHeader, Panel, ReviewTag, Tag } from "@/components/ui";
 import { FINDING_LABEL, REVIEW_LABEL } from "@/lib/labels";
 import { parseMoney } from "@/lib/money";
 import { isMonetary, totalFindings } from "@/lib/review";
 import { listCitations, listFindings, type FindingRow } from "@/server/services/findings";
-import { getProject, latestReconciliation } from "@/server/services/projects";
+import { getProject, reconciliationState } from "@/server/services/projects";
 import { orNotFound } from "../load";
 
 export const metadata: Metadata = { title: "Findings" };
@@ -22,7 +23,7 @@ export default async function Findings({ params, searchParams }: Props) {
   const query = await searchParams;
   const one = (key: string) => (typeof query[key] === "string" ? query[key] : "");
   const project = orNotFound(() => getProject(projectId));
-  const run = latestReconciliation(projectId);
+  const { run, stale } = reconciliationState(projectId, project);
   const all = listFindings(projectId);
   const current = all.filter((f) => f.isCurrent);
   const totals = totalFindings(all);
@@ -48,7 +49,7 @@ export default async function Findings({ params, searchParams }: Props) {
             <div className="sm:text-right">
               <Money minor={f.differenceMinor} currency={project.currency} empty="No amount" className={monetary ? "text-[1.375rem] leading-7 font-semibold tracking-[-0.025em] text-ink" : "text-base font-medium text-muted"} />
               <div className="text-[13px] text-muted">{amount}</div>
-              <span aria-hidden="true" className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-brand">{f.reviewStatus === "needs_review" ? "Review" : "Open"}<Icon name="arrow" className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" /></span>
+              <span aria-hidden="true" className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-brand">{f.reviewStatus === "needs_review" && !stale ? "Review" : "Open"}<Icon name="arrow" className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" /></span>
             </div>
           </li>
         );
@@ -59,11 +60,11 @@ export default async function Findings({ params, searchParams }: Props) {
   return (
     <>
       <PageHeader title="Findings" description="Each one is a question for a person to answer. Potential amounts are not money owed or received."
-        actions={<ActionForm action={reconcileProject} hidden={{ projectId }} submit={run ? "Run reconciliation again" : "Run reconciliation"} pendingLabel="Reconciling…" tone={run ? "secondary" : "primary"} />} />
-      {!run ? <Panel><Empty icon="findings" title="Not yet reconciled">Review the obligations, evidence and invoices, then run the reconciliation.</Empty></Panel> : (
+        actions={<ActionForm action={reconcileProject} hidden={{ projectId }} submit={run ? "Run reconciliation again" : "Run reconciliation"} pendingLabel="Reconciling…" tone={run && !stale ? "secondary" : "primary"} />} />
+      {!run ? <Panel><Empty icon="findings" title="Not yet reconciled">Nothing is calculated until you run the reconciliation. <Link className="link" href={`/projects/${projectId}`}>See what is left to review first</Link>.</Empty></Panel> : (
         <>
-          {run.inputsVersion !== project.inputsVersion && <Notice tone="caution" title="These results are out of date">The underlying records have changed. Run the reconciliation again.</Notice>}
-          <Panel title="Missed billing">
+          <StaleNotice projectId={projectId} rerun={false} />
+          <Panel title="Missed billing" actions={stale && <Tag tone="caution">Out of date</Tag>}>
             <dl className="grid grid-cols-2 gap-x-6 gap-y-6 md:grid-cols-[1.5fr_1fr_1fr_1fr] md:items-end">
               <div className="col-span-2 md:order-first md:col-span-1"><Figure label="Potential" tone="caution" size="lg" minor={totals.potentialMinor} currency={project.currency} note="Awaiting a decision" /></div>
               <Figure label="Total identified" minor={totals.identifiedMinor} currency={project.currency} note="Excludes dismissed" />

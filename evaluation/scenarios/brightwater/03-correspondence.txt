@@ -1,0 +1,17 @@
+CLIENT CORRESPONDENCE
+Synthetic evaluation document. All parties and amounts are fictional.
+
+From: Helen Abara, Brightwater Clinics
+Date: 13 February 2026
+Subject: Discovery report
+We accept the Phase P1 discovery report. Please go ahead with the build.
+
+From: Helen Abara, Brightwater Clinics
+Date: 8 May 2026
+Subject: Preview of the booking platform
+The preview of the Phase P2 platform looks great so far. The clinics still have to try it before we decide.
+
+From: Helen Abara, Brightwater Clinics
+Date: 22 May 2026
+Subject: Booking platform
+Phase P2, the booking platform, is accepted with no outstanding issues.

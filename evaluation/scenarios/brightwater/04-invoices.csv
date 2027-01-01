@@ -1,0 +1,5 @@
+invoice_number,invoice_date,type,line_description,amount,currency,status
+BW-101,2026-02-16,Invoice,"Phase P1: Booking Discovery","12,000.00",USD,Paid
+BW-102,2026-03-20,Invoice,"Phase P2: Booking Platform, deposit","13,000.00",USD,Paid
+BW-103,2026-06-15,Invoice,"Booking platform balance of 13,000.00 and staff training 10,000.00","23,000.00",USD,Paid
+BW-104,2026-06-30,Invoice,"Domain name renewal, recharged at cost","180.00",USD,Paid

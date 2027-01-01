@@ -1,0 +1,19 @@
+SERVICES CONTRACT HM-77
+Synthetic evaluation document. All parties and amounts are fictional.
+
+Between Halden Museum (the Client) and Osprey Studio (the Contractor). Effective 12 January 2026.
+
+1. Fixed fee
+The fixed fee is €80,000.00, split across three work packages. The Contractor may invoice a work package in parts.
+
+2. Work packages
+W1, Collections Database. €30,000.00. Billable on the Client's written acceptance of the database.
+W2, Visitor App. €35,000.00. Billable on the Client's written acceptance of the app.
+W3, Gallery Kiosks. €15,000.00. Billable on the Client's written acceptance of the kiosks.
+
+3. Variations
+A variation has effect only when both parties have signed it. Each variation states whether it adds to, changes or replaces a work package.
+
+4. Signatures
+Halden Museum: Ingrid Solheim, Director, 9 January 2026.
+Osprey Studio: Daniel Okafor, Managing Partner, 9 January 2026.

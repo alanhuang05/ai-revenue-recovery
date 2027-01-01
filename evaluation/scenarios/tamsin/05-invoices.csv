@@ -1,0 +1,2 @@
+invoice_number,invoice_date,type,line_description,amount,currency,status
+TF-401,2026-04-06,Invoice,"T1: Supplier Audit, deposit","5,000.00",USD,Paid

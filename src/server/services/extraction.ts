@@ -4,6 +4,7 @@ import type { z } from "zod";
 import { isIsoDate } from "@/lib/dates";
 import { formatMoney, isSupportedCurrency, parseMoney } from "@/lib/money";
 import { locateQuote, normalizeText, quoteContainsAmount } from "@/lib/quotes";
+import { refKey } from "@/lib/refs";
 import { getConfig } from "@/server/config";
 import { getDb } from "@/server/db/client";
 import {
@@ -35,7 +36,6 @@ export async function generateValidated<S extends z.ZodType>(provider: LlmProvid
   }
 }
 
-const refKey = (ref: string) => ref.toLowerCase().replace(/milestone/g, "m").replace(/change\s*order/g, "co").replace(/[^a-z0-9]/g, "");
 const dateOrNull = (value: string | null) => (value && isIsoDate(value) ? value : null);
 
 export function extractableDocuments(projectId: string): DocumentRow[] {

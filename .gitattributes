@@ -3,3 +3,5 @@
 demo/** -text
 *.pdf binary
 *.docx binary
+# Evaluation documents are hashed byte-for-byte too.
+evaluation/scenarios/** -text

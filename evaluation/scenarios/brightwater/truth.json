@@ -1,0 +1,38 @@
+{
+  "title": "Fully billed engagement",
+  "purpose": "Every phase is billed, one invoice line covers two phases, and a withdrawn proposal and an hourly rate appear beside the real fees. The right answer is no missed billing.",
+  "project": { "customerName": "Brightwater Clinics", "name": "Booking platform", "currency": "USD", "contractValue": "48000.00", "periodStart": "2026-01-05", "periodEnd": "2026-07-31" },
+  "documents": [
+    { "file": "01-agreement.txt", "category": "contract", "execution": "executed", "effectiveDate": "2026-01-05" },
+    { "file": "02-delivery-log.txt", "category": "delivery" },
+    { "file": "03-correspondence.txt", "category": "acceptance" },
+    { "file": "04-invoices.csv", "category": "invoice_export" }
+  ],
+  "coverage": { "status": "complete", "start": "2026-01-05", "end": "2026-07-31" },
+  "obligations": [
+    { "ref": "P1", "document": "01-agreement.txt", "trigger": "acceptance", "amount": "12000.00", "quote": "Phase P1, Booking Discovery. Fee: $12,000.00. Payable on the Client's written acceptance of the discovery report." },
+    { "ref": "P2", "document": "01-agreement.txt", "trigger": "acceptance", "amount": "26000.00", "quote": "Phase P2, Booking Platform. Fee: $26,000.00. Payable on the Client's written acceptance of the released booking platform." },
+    { "ref": "P3", "document": "01-agreement.txt", "trigger": "delivery", "amount": "10000.00", "quote": "Phase P3, Staff Training. Fee: $10,000.00. Payable when the last training session has been delivered." }
+  ],
+  "delivery": [
+    { "id": "P1 delivered", "document": "02-delivery-log.txt", "status": "completed", "scope": "in_scope", "date": "2026-02-06", "quote": "Phase P1 finished. Discovery report v1.0 sent to Brightwater.", "obligations": ["P1"] },
+    { "id": "P2 delivered", "document": "02-delivery-log.txt", "status": "completed", "scope": "in_scope", "date": "2026-05-15", "quote": "Phase P2 finished. Booking platform released to all nine clinics.", "obligations": ["P2"] },
+    { "id": "P3 delivered", "document": "02-delivery-log.txt", "status": "completed", "scope": "in_scope", "date": "2026-06-12", "quote": "Phase P3 finished. The sixth and last staff training session was delivered.", "obligations": ["P3"] }
+  ],
+  "acceptance": [
+    { "id": "P1 accepted", "document": "03-correspondence.txt", "decision": "accepted", "date": "2026-02-13", "acceptedBy": "Helen Abara", "quote": "We accept the Phase P1 discovery report.", "obligations": ["P1"] },
+    { "id": "P2 preview praise", "document": "03-correspondence.txt", "decision": "ambiguous", "date": "2026-05-08", "acceptedBy": "Helen Abara", "quote": "The preview of the Phase P2 platform looks great so far. The clinics still have to try it before we decide.", "obligations": ["P2"], "optional": true },
+    { "id": "P2 accepted", "document": "03-correspondence.txt", "decision": "accepted", "date": "2026-05-22", "acceptedBy": "Helen Abara", "quote": "Phase P2, the booking platform, is accepted with no outstanding issues.", "obligations": ["P2"] }
+  ],
+  "lines": [
+    { "invoice": "BW-101", "description": "Phase P1: Booking Discovery", "obligations": ["P1"] },
+    { "invoice": "BW-102", "description": "Phase P2: Booking Platform, deposit", "obligations": ["P2"] },
+    { "invoice": "BW-103", "description": "Booking platform balance of 13,000.00 and staff training 10,000.00", "obligations": ["P2", "P3"], "split": { "P2": "13000.00", "P3": "10000.00" } },
+    { "invoice": "BW-104", "description": "Domain name renewal, recharged at cost", "obligations": [] }
+  ],
+  "traps": [
+    { "id": "Withdrawn proposal", "kind": "distractor", "document": "01-agreement.txt", "text": "The Consultant's first proposal of 3 November 2025 quoted $52,000.00 for a wider scope.", "amount": "52000.00" },
+    { "id": "Hourly rate", "kind": "distractor", "document": "01-agreement.txt", "text": "Any additional work would be charged at $165.00 per hour, but only under a signed work order.", "amount": "165.00" }
+  ],
+  "expected": { "contracted": "48000.00", "missedTotal": "0.00", "findings": [] }
+}

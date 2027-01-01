@@ -10,6 +10,7 @@ import { listObligations } from "@/server/services/contracts";
 import { listDocuments } from "@/server/services/documents";
 import { listAcceptance, listDelivery, listLinks, type EvidenceKind } from "@/server/services/evidence";
 import { getProject } from "@/server/services/projects";
+import { StaleNotice } from "@/components/stale";
 import { orNotFound } from "../load";
 
 export const metadata: Metadata = { title: "Evidence" };
@@ -102,6 +103,7 @@ export default async function Evidence({ params }: { params: Promise<{ projectId
       <PageHeader title="Delivery and acceptance evidence" description="These records show whether a billing condition was met. Confirm that each says what it claims, and that it is linked to the right obligation.">
         {!obligations.length && <p className="mt-2 text-sm"><Link className="link" href={`/projects/${projectId}/obligations`}>Record obligations</Link> before linking evidence.</p>}
       </PageHeader>
+      <StaleNotice projectId={projectId} />
       <Panel title="Customer acceptance" flush>{list("acceptance", listAcceptance(projectId))}</Panel>
       <Panel title="Delivery" flush>{list("delivery", listDelivery(projectId))}</Panel>
     </>

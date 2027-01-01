@@ -1,0 +1,72 @@
+{
+  "title": "Acme demonstration engagement",
+  "purpose": "The demonstration project, with its contract as a PDF and change orders as Word files. Four change orders, a credit, a repeated invoice row, an unsigned change order and work outside the scope.",
+  "source": "demo/acme",
+  "project": { "customerName": "Acme Corporation", "name": "Acme Customer Portal Redevelopment", "currency": "USD", "contractValue": "100000.00", "periodStart": "2026-02-01", "periodEnd": "2026-09-30" },
+  "documents": [
+    { "file": "01-statement-of-work.pdf", "category": "contract", "execution": "executed", "effectiveDate": "2026-02-02" },
+    { "file": "02-change-order-1.docx", "category": "amendment", "execution": "executed", "effectiveDate": "2026-04-17" },
+    { "file": "03-change-order-2.docx", "category": "amendment", "execution": "executed", "effectiveDate": "2026-06-08" },
+    { "file": "04-change-order-3.docx", "category": "amendment", "execution": "executed", "effectiveDate": "2026-05-08" },
+    { "file": "05-change-order-4.docx", "category": "amendment", "execution": "unknown" },
+    { "file": "06-delivery-log.txt", "category": "delivery" },
+    { "file": "07-acceptance-correspondence.txt", "category": "acceptance" },
+    { "file": "08-invoice-export.csv", "category": "invoice_export" },
+    { "file": "09-invoice-export-refresh.csv", "category": "invoice_export" }
+  ],
+  "coverage": { "status": "complete", "start": "2026-02-01", "end": "2026-09-30" },
+  "obligations": [
+    { "ref": "M1", "document": "01-statement-of-work.pdf", "trigger": "acceptance", "amount": "15000.00", "quote": "Milestone M1, Discovery and Solution Design. Fee: $15,000.00. Billable on the Customer's written acceptance of the solution design document." },
+    { "ref": "M2", "document": "01-statement-of-work.pdf", "trigger": "acceptance", "amount": "20000.00", "quote": "Milestone M2, UX and Interface Design. Fee: $20,000.00. Billable on the Customer's written acceptance of the design system and clickable prototype." },
+    { "ref": "M3", "document": "01-statement-of-work.pdf", "trigger": "acceptance", "amount": "30000.00", "quote": "Milestone M3, Core Portal Build. Fee: $30,000.00. Billable on the Customer's written acceptance of the account, order and invoice modules." },
+    { "ref": "M4", "document": "01-statement-of-work.pdf", "trigger": "acceptance", "amount": "15000.00", "quote": "Milestone M4, ERP and Billing Integrations. Fee: $15,000.00. Billable on the Customer's written acceptance of the order and invoice integrations." },
+    { "ref": "M5", "document": "01-statement-of-work.pdf", "trigger": "acceptance", "amount": "15000.00", "quote": "Milestone M5, User Acceptance Testing and Go-Live. Fee: $15,000.00. Billable on the Customer's written acceptance of the production release." },
+    { "ref": "M6", "document": "01-statement-of-work.pdf", "trigger": "acceptance", "amount": "5000.00", "dueDate": "2026-12-15", "quote": "Milestone M6, Hypercare Completion. Fee: $5,000.00. Billable on the Customer's written acceptance of the hypercare closing report." },
+    { "ref": "CO-1", "document": "02-change-order-1.docx", "trigger": "acceptance", "amount": "7000.00", "changeType": "modifies", "target": "M3", "quote": "The Milestone M3 fee increases by $7,000.00, from $30,000.00 to $37,000.00, to include multi-entity account switching." },
+    { "ref": "CO-2", "document": "03-change-order-2.docx", "trigger": "acceptance", "amount": "6000.00", "changeType": "adds", "quote": "The fixed fee is $6,000.00, billable on the Customer's written acceptance of the single sign-on work." },
+    { "ref": "CO-3", "document": "04-change-order-3.docx", "trigger": "acceptance", "amount": "5000.00", "changeType": "adds", "quote": "The fixed fee is $5,000.00, billable on the Customer's written acceptance of the migrated data." },
+    { "ref": "CO-4", "document": "05-change-order-4.docx", "trigger": "acceptance", "amount": "4500.00", "changeType": "adds", "quote": "The fixed fee is $4,500.00, billable on the Customer's written acceptance of the audit report." }
+  ],
+  "delivery": [
+    { "id": "M1 delivered", "document": "06-delivery-log.txt", "status": "completed", "scope": "in_scope", "date": "2026-02-20", "quote": "M1 completed. Solution design document v1.2 delivered to Acme.", "obligations": ["M1"] },
+    { "id": "M2 delivered", "document": "06-delivery-log.txt", "status": "completed", "scope": "in_scope", "date": "2026-03-23", "quote": "M2 completed. Design system and clickable prototype delivered to Acme.", "obligations": ["M2"] },
+    { "id": "M3 delivered", "document": "06-delivery-log.txt", "status": "completed", "scope": "in_scope", "date": "2026-06-05", "quote": "M3 completed. Account, order and invoice modules deployed to staging, including the multi-entity account switching added by CO-1.", "obligations": ["M3"], "mayLink": ["CO-1"] },
+    { "id": "CO-3 delivered", "document": "06-delivery-log.txt", "status": "completed", "scope": "in_scope", "date": "2026-06-12", "quote": "CO-3 completed. Migration of 41,000 legacy customer records finished and reconciled.", "obligations": ["CO-3"] },
+    { "id": "M4 delivered", "document": "06-delivery-log.txt", "status": "completed", "scope": "in_scope", "date": "2026-07-10", "quote": "M4 completed. ERP order sync and billing integration deployed to staging and handed over for review.", "obligations": ["M4"] },
+    { "id": "CO-2 delivered", "document": "06-delivery-log.txt", "status": "completed", "scope": "in_scope", "date": "2026-07-24", "quote": "CO-2 completed. Single sign-on through Acme's identity provider deployed to staging.", "obligations": ["CO-2"] },
+    { "id": "Analytics export", "document": "06-delivery-log.txt", "status": "completed", "scope": "possibly_out_of_scope", "date": "2026-08-07", "quote": "Built a custom sales analytics export for Acme's regional sales managers after a verbal request in the weekly stand-up. About 42 hours. No change order was raised.", "obligations": [] },
+    { "id": "M5 delivered", "document": "06-delivery-log.txt", "status": "completed", "scope": "in_scope", "date": "2026-08-17", "quote": "M5 completed. User acceptance testing closed and the production release is live.", "obligations": ["M5"] },
+    { "id": "CO-4 preparation", "document": "06-delivery-log.txt", "status": "in_progress", "scope": null, "date": "2026-09-04", "quote": "CO-4 preparation under way. Accessibility audit checklist drafted while we wait for Acme to approve the change order.", "obligations": ["CO-4"] },
+    { "id": "M6 under way", "document": "06-delivery-log.txt", "status": "in_progress", "scope": "in_scope", "date": "2026-09-25", "quote": "M6 under way. Hypercare support in progress. The closing report is planned for December.", "obligations": ["M6"] }
+  ],
+  "acceptance": [
+    { "id": "M1 accepted", "document": "07-acceptance-correspondence.txt", "decision": "accepted", "date": "2026-02-27", "acceptedBy": "Dana Whitlock", "quote": "We accept Milestone M1, Discovery and Solution Design, as complete.", "obligations": ["M1"] },
+    { "id": "M2 accepted", "document": "07-acceptance-correspondence.txt", "decision": "accepted", "date": "2026-03-27", "acceptedBy": "Dana Whitlock", "quote": "Milestone M2, UX and Interface Design, is accepted.", "obligations": ["M2"] },
+    { "id": "M3 accepted", "document": "07-acceptance-correspondence.txt", "decision": "accepted", "date": "2026-06-12", "acceptedBy": "Dana Whitlock", "quote": "We accept Milestone M3, Core Portal Build, including the account switching covered by CO-1.", "obligations": ["M3"], "mayLink": ["CO-1"] },
+    { "id": "CO-3 accepted", "document": "07-acceptance-correspondence.txt", "decision": "accepted", "date": "2026-06-19", "acceptedBy": "Dana Whitlock", "quote": "The data migration under change order CO-3 is accepted.", "obligations": ["CO-3"] },
+    { "id": "M4 accepted", "document": "07-acceptance-correspondence.txt", "decision": "accepted", "date": "2026-07-17", "acceptedBy": "Dana Whitlock", "quote": "Confirming our acceptance of Milestone M4, ERP and Billing Integrations.", "obligations": ["M4"] },
+    { "id": "CO-2 accepted", "document": "07-acceptance-correspondence.txt", "decision": "accepted", "date": "2026-07-31", "acceptedBy": "Dana Whitlock", "quote": "We accept the single sign-on work delivered under change order CO-2.", "obligations": ["CO-2"] },
+    { "id": "M5 accepted", "document": "07-acceptance-correspondence.txt", "decision": "accepted", "date": "2026-08-21", "acceptedBy": "Dana Whitlock", "quote": "Milestone M5, User Acceptance Testing and Go-Live, is accepted.", "obligations": ["M5"] },
+    { "id": "CO-4 response", "document": "07-acceptance-correspondence.txt", "decision": "ambiguous", "date": "2026-09-03", "acceptedBy": "Marcus Oyelaran", "quote": "The accessibility proposal looks good in principle. I still need to check the budget with procurement before we go ahead.", "obligations": ["CO-4"] }
+  ],
+  "lines": [
+    { "invoice": "INV-2041", "description": "Milestone M1: Discovery and Solution Design", "obligations": ["M1"] },
+    { "invoice": "INV-2048", "description": "Milestone M2: UX and Interface Design", "obligations": ["M2"] },
+    { "invoice": "INV-2055", "description": "Milestone M3: Core Portal Build, first instalment", "obligations": ["M3"] },
+    { "invoice": "INV-2063", "description": "Milestone M3: Core Portal Build, final instalment including CO-1", "obligations": ["M3"], "mayLink": ["CO-1"] },
+    { "invoice": "CN-0007", "description": "Credit against INV-2063, Milestone M3: duplicated environment charge", "obligations": ["M3"] },
+    { "invoice": "INV-2066", "description": "Change order CO-3: Legacy data migration", "obligations": ["CO-3"] },
+    { "invoice": "INV-2079", "description": "Milestone M5: User Acceptance Testing and Go-Live", "obligations": ["M5"] }
+  ],
+  "traps": [],
+  "expected": {
+    "contracted": "118000.00", "missedTotal": "23000.00",
+    "findings": [
+      { "obligation": "M4", "type": "missing_milestone_invoice", "amount": "15000.00" },
+      { "obligation": "CO-2", "type": "unbilled_amendment", "amount": "6000.00" },
+      { "obligation": "M2", "type": "underbilled", "amount": "2000.00" },
+      { "obligation": "CO-4", "type": "insufficient_evidence", "amount": "4500.00" },
+      { "obligation": null, "type": "scope_exposure", "amount": null }
+    ]
+  }
+}

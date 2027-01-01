@@ -15,7 +15,7 @@ import * as contracts from "@/server/services/contracts";
 import { deleteDocument } from "@/server/services/documents";
 import * as evidence from "@/server/services/evidence";
 import { beginExtraction, executeExtraction } from "@/server/services/extraction";
-import { reviewFinding } from "@/server/services/findings";
+import { getFinding, reviewFinding } from "@/server/services/findings";
 import * as invoices from "@/server/services/invoices";
 import * as projects from "@/server/services/projects";
 import { runReconciliation } from "@/server/services/reconciliation";
@@ -178,18 +178,27 @@ export async function setCoverage(_: ActionState, data: FormData): Promise<Actio
   }), "Coverage saved.");
 }
 
+/** Back to the page that asked for the run, if it still exists. */
+function afterReconciling(projectId: string, returnTo: string): string {
+  if (returnTo === "report" || returnTo === "") return returnTo || "findings";
+  try {
+    return `findings/${getFinding(projectId, returnTo).finding.id}`;
+  } catch {
+    return "findings";
+  }
+}
 export async function reconcileProject(_: ActionState, data: FormData): Promise<ActionState> {
   return perform(() => {
     const projectId = text(data, "projectId");
     runReconciliation(projectId);
     revalidatePath("/", "layout");
-    redirect(`/projects/${projectId}/findings`);
+    redirect(`/projects/${projectId}/${afterReconciling(projectId, text(data, "returnTo"))}`);
   });
 }
 export async function decideFinding(_: ActionState, data: FormData): Promise<ActionState> {
   return perform(() => {
     const action = text(data, "decision") as ReviewAction;
     if (!REVIEW_ACTIONS.includes(action)) throw new UserError("Choose a decision.");
-    reviewFinding(text(data, "projectId"), text(data, "findingId"), action, text(data, "note"));
+    reviewFinding(text(data, "projectId"), text(data, "findingId"), action, text(data, "note"), text(data, "seen"));
   }, "Decision recorded.");
 }

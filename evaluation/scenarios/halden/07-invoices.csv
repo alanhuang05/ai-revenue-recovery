@@ -1,0 +1,8 @@
+invoice_number,invoice_date,type,line_description,amount,currency,status
+HM-201,2026-02-02,Invoice,"W1: Collections Database, first part","15,000.00",EUR,Paid
+HM-202,2026-04-07,Invoice,"W1: Collections Database, second part","10,000.00",EUR,Paid
+HM-203,2026-06-29,Invoice,"W2: Visitor App","35,000.00",EUR,Paid
+HM-C01,2026-07-06,Credit note,"Credit against HM-203, W2: reduction agreed in V2","-5,000.00",EUR,Applied
+HM-204,2026-08-17,Invoice,"W3A: Interactive Gallery Tables, 50 percent","10,500.00",EUR,Paid
+HM-205,2026-09-14,Invoice,"V3: Schools Portal","9,000.00",EUR,Paid
+HM-C02,2026-09-21,Credit note,"Credit against HM-205, V3: issued in error, to be invoiced again","-2,000.00",EUR,Applied

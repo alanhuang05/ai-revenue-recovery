@@ -128,7 +128,10 @@
   *, ::before, ::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; transition-delay: 0ms !important; }
 }
 
+.stale-stamp { display: none; }
 @media print {
+  /* A fixed element is repeated on every printed page. */
+  .stale-stamp { display: block; position: fixed; top: 45%; left: 0; right: 0; z-index: 10; text-align: center; font-size: 34pt; font-weight: 700; color: var(--color-caution); opacity: 0.28; transform: rotate(-24deg); }
   @page { margin: 15mm; }
   html, body { background: white; font-size: 10pt; }
   .no-print { display: none !important; }
